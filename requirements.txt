@@ -1,0 +1,9 @@
+# Pustaka untuk REST API & AI Service (Aditya & Pramudya)
+# Catatan: Modul model/classifier.py dan model/evaluate_models.py dapat berjalan langsung
+# dengan Python 3.10+ standar tanpa dependensi tambahan, namun pustaka di bawah
+# digunakan saat menjalankan server REST API dan integrasi Generative AI.
+fastapi>=0.110.0
+uvicorn>=0.29.0
+pydantic>=2.6.0
+requests>=2.31.0
+google-generativeai>=0.5.0

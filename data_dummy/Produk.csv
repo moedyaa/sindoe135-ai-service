@@ -1,0 +1,31 @@
+id_produk,nama_produk,brand,kategori,satuan_stok,harga_jual
+P001,Dumpling Keju,Cedea,Dumpling,Pack,25000
+P002,Dumpling Keju,Jafpa,Dumpling,Pack,23000
+P003,Nugget Ayam,Cedea,Nugget,Pack,30000
+P004,Sosis Ayam,Belfoods,Sosis,Pack,20000
+P005,Chicken Nugget Crispy,Fiesta,Nugget,Pack,42000
+P006,Sosis Singles Keju,Kanzler,Sosis,Pack,38000
+P007,Crispy Chicken Nugget,Kanzler,Nugget,Pack,45000
+P008,Bakso Sapi SB,Sumber Selera,Bakso,Pack,35000
+P009,Kentang Goreng Shoestring,Aviko,Kentang,Pack,32000
+P010,Dumpling Ayam,Cedea,Dumpling,Pack,24000
+P011,Chikuwa Mini,Cedea,Olahan Ikan,Pack,22000
+P012,Sosis Sapi Cocktail,MaxChoice,Sosis,Pack,34000
+P013,Bakso Ikan Spesial,Sakana,Bakso,Pack,26000
+P014,Siomay Ikan,Sakana,Dimsum,Pack,27000
+P015,Otak-Otak Ikan,Minaku,Olahan Ikan,Pack,19000
+P016,Kaki Naga Ikan,Minaku,Olahan Ikan,Pack,20000
+P017,Bola Udang,Cedea,Olahan Ikan,Pack,26000
+P018,Bola Salmon,Cedea,Olahan Ikan,Pack,28000
+P019,Crab Stick 250g,Cedea,Olahan Ikan,Pack,21000
+P020,Spicy Wings,Fiesta,Ayam Olahan,Pack,44000
+P021,Karage Ayam,Fiesta,Ayam Olahan,Pack,41000
+P022,Kentang Crinkle Cut,MyDaibel,Kentang,Pack,31000
+P023,Cireng Salju Bumbu Rujak,Bonju,Camilan,Pack,15000
+P024,Donat Kentang Beku,Donita,Camilan,Pack,24000
+P025,Lumpia Udang Kulit Tahu,Sakana,Dimsum,Pack,29000
+P026,Ekkado Puyuh,Sakana,Olahan Ikan,Pack,30000
+P027,Sosis Bakar Jumbo,Kimbo,Sosis,Pack,36000
+P028,Kornet Sapi Sachet,Pronas,Daging Olahan,Pack,25000
+P029,Patty Burger Sapi,Bernardi,Daging Olahan,Pack,37000
+P030,Fish Roll,Cedea,Olahan Ikan,Pack,23000
