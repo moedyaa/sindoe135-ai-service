@@ -135,17 +135,39 @@ Untuk menentukan metode klasifikasi terbaik, tim membandingkan dua konfigurasi m
 ## 6. Struktur Folder & Cara Menjalankan Evaluasi / Pengujian
 
 ```text
-ai-service/
-├── README.md                  # Dokumentasi AI & Tabel Perbandingan Model
-├── requirements.txt           # Daftar pustaka Python
+sindoe135-ai-service/
+├── README.md                  # Dokumentasi AI, Endpoint REST API & Tabel Perbandingan Model
+├── requirements.txt           # Daftar pustaka Python (runtime)
+├── requirements-dev.txt       # Daftar pustaka pengembangan & pengujian (pytest, httpx)
+├── pytest.ini                 # Konfigurasi pytest
+├── .env.example               # Contoh konfigurasi environment variable
 ├── generate_dummy_data.py     # Script pembuat 4 file CSV dummy (30 produk, 8 minggu)
+├── data/                      # Data contoh request API (sample_products.json)
 ├── data_dummy/                # Dataset dummy (Produk, Penjualan, Barang_masuk, Penyesuaian_stok)
+├── api/
+│   ├── __init__.py
+│   ├── main.py                # Aplikasi FastAPI, route, penanganan error
+│   ├── schemas.py             # Skema request/response (Pydantic)
+│   ├── llm.py                 # Klien API generatif berformat OpenAI
+│   ├── errors.py              # Pemetaan error validasi ke 400/422
+│   ├── cache.py               # Cache memori dengan masa berlaku (TTL)
+│   └── config.py              # Pembacaan konfigurasi .env
 ├── model/
 │   ├── __init__.py
 │   ├── classifier.py          # Preprocessing FEFO (id_barang_masuk) + Model Threshold & K-Means
-│   └── evaluate_models.py     # Script evaluasi perbandingan Threshold vs K-Means
+│   ├── evaluate_models.py     # Script evaluasi perbandingan Threshold vs K-Means
+│   ├── restock.py             # Logika rekomendasi restock & risiko kedaluwarsa
+│   └── genai_summary.py       # Ringkasan Generative AI: prompt, templat cadangan, cache
 └── tests/
-    └── test_classifier.py     # Unit test evaluasi model & skenario data kosong/ekstrem
+    ├── conftest.py            # Fixture & mock server HTTP lokal untuk tes AI
+    ├── test_classifier.py     # Unit test evaluasi model & skenario data kosong/ekstrem
+    ├── test_api.py            # Integration test endpoint FastAPI
+    ├── test_restock.py        # Unit test logika restock
+    ├── test_summary.py        # Unit test ringkasan AI & fallback templat
+    ├── test_cache.py          # Unit test TTL cache
+    ├── test_llm_client.py     # Unit test klien LLM
+    ├── test_sample_data.py    # Tes validasi data contoh
+    └── test_schemas_errors.py # Tes validasi skema & pemetaan error
 ```
 
 ### Perintah Menjalankan Script:
@@ -161,10 +183,50 @@ ai-service/
    ```bash
    python ai-service/tests/test_classifier.py
    ```
+   Atau jalankan seluruh suite pengujian (klasifikasi, restock, ringkasan AI, dan endpoint API) dengan `pytest`:
+   ```bash
+   pytest
+   ```
 
 ---
 
-## 7. Batasan Sistem
+## 7. Layanan REST API (FastAPI)
+
+### Menjalankan Server Lokal
+```bash
+uvicorn api.main:app --reload
+```
+Buka dokumentasi interaktif di <http://127.0.0.1:8000/docs>.
+
+### Konfigurasi `.env`
+Salin `.env.example` menjadi `.env` (file `.env` tidak ikut di-commit):
+
+| Variabel | Bawaan | Fungsi |
+|---|---|---|
+| `LLM_API_KEY` | kosong | Kunci API generatif. Kosong = `/summary` memakai templat |
+| `LLM_BASE_URL` | endpoint OpenAI-compatible Gemini | Alamat penyedia |
+| `LLM_MODEL` | `gemini-3.8-flash` | Nama model |
+| `LLM_TIMEOUT_SECONDS` | `20` | Batas waktu panggilan AI |
+| `SUMMARY_CACHE_TTL_SECONDS` | `86400` | Lama hasil ringkasan disimpan di memori (`0` = mati) |
+| `SERVICE_API_KEY` | kosong | Jika diisi, backend wajib mengirim header `X-API-Key` |
+| `RESTOCK_CRITICAL_DAYS` | `3` | Sisa hari $\le$ ini = kritis |
+| `RESTOCK_WARNING_DAYS` | `7` | Sisa hari $\le$ ini = waspada |
+| `RESTOCK_ORDER_COVER_DAYS` | `7` | Pesanan mingguan menutup kebutuhan sekian hari |
+| `RESTOCK_SAFETY_DAYS` | `2` | Cadangan (hari penjualan) |
+
+### Daftar Endpoint API
+
+| Method | Path | Fungsi |
+|---|---|---|
+| `GET` | `/health` | Cek layanan dan apakah AI sudah dikonfigurasi |
+| `POST` | `/recommend-restock` | Status stok dan jumlah pesan yang disarankan per produk |
+| `POST` | `/summary` | Ringkasan saran restock dalam bahasa sederhana |
+
+Kode HTTP: `400` (nilai/format tidak valid), `401` (`X-API-Key` salah/kosong), `422` (field wajib tidak dikirim), `503` (AI gagal dan `allow_fallback` = `false`).
+
+---
+
+## 8. Batasan Sistem
 * **Berupa Prototype (Bukan Sistem Operasional Resmi):** Aplikasi ini dibuat untuk demonstrasi dan validasi solusi kepada UMKM, belum ditujukan untuk pemakaian operasional penuh sehari-hari.
 * **Sebagian Data Uji:** Sistem menggunakan sampel 30 variasi produk selama 8 minggu sebagai data uji yang sudah distandardisasi.
 * **Fitur di Luar Cakupan:** Sistem tidak mencakup prediksi permintaan musiman yang kompleks, asisten tanya jawab (*chatbot*), pemindaian *barcode*, integrasi langsung dengan aplikasi kasir iPad lama, mesin pembayaran, pencetak struk, maupun pencatatan laporan keuangan toko.

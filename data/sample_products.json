@@ -1,0 +1,13 @@
+{
+  "as_of_date": "2026-11-23",
+  "products": [
+    {"id": 1, "name": "Nugget Ayam 500g", "stock": 12, "daily_sales": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]},
+    {"id": 2, "name": "Sosis Sapi 1kg", "stock": 30, "daily_sales": [3, 5, 6, 4, 5, 7, 5, 4, 6, 5, 5, 4, 6, 5]},
+    {"id": 3, "name": "Bakso Sapi 500g", "stock": 80, "daily_sales": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], "expiry_date": "2026-12-03"},
+    {"id": 4, "name": "Dimsum Ayam", "stock": 0, "daily_sales": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]},
+    {"id": 5, "name": "Kentang Goreng 1kg", "stock": 20, "daily_sales": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"id": 6, "name": "Siomay Udang", "stock": 25, "daily_sales": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+    {"id": 7, "name": "Otak-otak Ikan", "stock": 16, "daily_sales": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]},
+    {"id": 8, "name": "Cireng Isi", "stock": 60, "daily_sales": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], "expiry_date": "2026-11-28", "expiring_qty": 25}
+  ]
+}
