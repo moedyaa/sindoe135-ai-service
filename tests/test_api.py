@@ -45,7 +45,7 @@ def test_health(client):
 def test_openapi_docs_are_available(client):
     assert client.get("/docs").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert "/recommend-restock" in paths and "/summary" in paths
+    assert "/recommend-restock" in paths and "/summary" in paths and "/classify" in paths
 
 
 # ------------------------------------------------------------ /recommend-restock
@@ -130,6 +130,35 @@ def test_summary_validation_errors(client):
     assert client.post("/summary", json={"items": [item(status="genting")]}).status_code == 400
 
 
+# ------------------------------------------------------------------ /classify
+def test_classify_with_sample_data_default_kmeans(client, sample):
+    response = client.post("/classify", json={"products": sample["products"]})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["method"] == "kmeans"
+    assert body["counts"]["fast_moving"] + body["counts"]["slow_moving"] == len(sample["products"])
+    by_name = {i["name"]: i for i in body["items"]}
+    assert by_name["Sosis Sapi 1kg"]["category"] == "Fast Moving"
+    assert by_name["Kentang Goreng 1kg"]["category"] == "Slow Moving"
+
+
+def test_classify_with_threshold_method(client, sample):
+    response = client.post("/classify", json={"products": sample["products"], "method": "threshold"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["method"] == "threshold"
+    assert len(body["items"]) == len(sample["products"])
+
+
+def test_classify_validation_errors(client):
+    assert client.post("/classify", json={}).status_code == 422
+    assert client.post("/classify", json={"products": []}).status_code == 400
+    assert client.post(
+        "/classify",
+        json={"products": [{"id": 1, "name": "A", "stock": 10}], "method": "acak"},
+    ).status_code == 400
+
+
 # ------------------------------------------------------------------- API key
 def test_api_key_is_enforced_when_configured(client, monkeypatch, sample):
     monkeypatch.setenv("SERVICE_API_KEY", "rahasia")
@@ -141,3 +170,5 @@ def test_api_key_is_enforced_when_configured(client, monkeypatch, sample):
     assert client.post("/recommend-restock", json=sample, headers={"X-API-Key": "salah"}).status_code == 401
     assert client.post("/recommend-restock", json=sample, headers={"X-API-Key": "rahasia"}).status_code == 200
     assert client.post("/summary", json={"items": []}).status_code == 401
+    assert client.post("/classify", json={"products": sample["products"]}).status_code == 401
+    assert client.post("/classify", json={"products": sample["products"]}, headers={"X-API-Key": "rahasia"}).status_code == 200

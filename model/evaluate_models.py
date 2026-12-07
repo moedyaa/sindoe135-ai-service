@@ -200,6 +200,7 @@ def print_report(result: Dict) -> None:
 
 
 if __name__ == "__main__":
-    data_folder = os.path.join(BASE_DIR, "data_dummy")
+    dummy_dir = os.path.join(BASE_DIR, "data_dummy")
+    data_folder = dummy_dir if os.path.exists(os.path.join(dummy_dir, "Produk.csv")) else os.path.join(BASE_DIR, "data")
     res = evaluate_and_compare(data_folder)
     print_report(res)

@@ -66,7 +66,7 @@ def load_and_extract_features(
                 "batches": {},
             }
 
-    # Baca Barang_masuk.csv
+    # Barang_masuk.csv
     with open(os.path.join(data_dir, "Barang_masuk.csv"), "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
@@ -83,7 +83,7 @@ def load_and_extract_features(
                     "tanggal_kedaluwarsa": exp_str,
                 }
 
-    # Baca Penjualan.csv (mendukung pelacakan id_barang_masuk langsung maupun fallback FEFO)
+    # Penjualan.csv (mendukung pelacakan id_barang_masuk langsung maupun fallback FEFO)
     with open(os.path.join(data_dir, "Penjualan.csv"), "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
@@ -347,3 +347,87 @@ def classify_products_for_api(
         row["kategori_pergerakan"] = lbl
 
     return enriched
+
+
+def _tidy_number(value: float) -> int | float:
+    rounded = round(value, 2)
+    return int(rounded) if float(rounded).is_integer() else rounded
+
+
+def classify_daily_sales_products(
+    products: List[Dict],
+    method: str = "kmeans",
+) -> Dict:
+    """
+    Adapter murni (tanpa dependensi FastAPI/Pydantic) untuk endpoint POST /classify.
+    Menerima daftar produk berformat sama dengan /recommend-restock:
+      {"id": ..., "name": ..., "stock": ..., "daily_sales": [4, 4, ...]}
+    Menghitung fitur (total terjual, rata-rata harian/mingguan, hari aktif terjual,
+    perputaran stok) lalu mengelompokkan produk dengan model terpilih ('kmeans' atau 'threshold').
+    """
+    if not products:
+        return {
+            "method": method.lower(),
+            "counts": {"fast_moving": 0, "slow_moving": 0},
+            "items": [],
+        }
+
+    feature_rows = []
+    for prod in products:
+        sales = [float(x) for x in prod.get("daily_sales", [])]
+        stock = max(0.0, float(prod.get("stock", 0.0)))
+        num_days = len(sales)
+        total_sold = sum(sales)
+        avg_daily = (total_sold / num_days) if num_days > 0 else 0.0
+        avg_weekly = avg_daily * 7.0
+        active_days = sum(1 for x in sales if x > 0)
+        turnover = total_sold / max(stock, 1.0)
+
+        feature_rows.append({
+            "id": prod["id"],
+            "name": prod["name"],
+            "stock": stock,
+            "total_terjual": total_sold,
+            "rata_rata_harian": avg_daily,
+            "rata_rata_mingguan": avg_weekly,
+            "jumlah_hari_terjual": active_days,
+            "perputaran_stok": turnover,
+        })
+
+    chosen = method.lower()
+    if chosen == "threshold":
+        clf = ThresholdClassifier()
+        labels = clf.fit_predict(feature_rows)
+    else:
+        chosen = "kmeans"
+        clf = KMeansClassifier()
+        labels, _ = clf.fit_predict(feature_rows)
+
+    items = []
+    fast_count = 0
+    slow_count = 0
+    for row, lbl in zip(feature_rows, labels):
+        # Produk dengan total penjualan 0 selalu dikategorikan Slow Moving
+        category = "Slow Moving" if row["total_terjual"] <= 0 else lbl
+        if category == "Fast Moving":
+            fast_count += 1
+        else:
+            slow_count += 1
+
+        items.append({
+            "id": row["id"],
+            "name": row["name"],
+            "stock": _tidy_number(row["stock"]),
+            "total_sold": _tidy_number(row["total_terjual"]),
+            "avg_daily_sales": _tidy_number(row["rata_rata_harian"]),
+            "avg_weekly_sales": _tidy_number(row["rata_rata_mingguan"]),
+            "active_sales_days": row["jumlah_hari_terjual"],
+            "stock_turnover": _tidy_number(row["perputaran_stok"]),
+            "category": category,
+        })
+
+    return {
+        "method": chosen,
+        "counts": {"fast_moving": fast_count, "slow_moving": slow_count},
+        "items": items,
+    }

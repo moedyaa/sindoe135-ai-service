@@ -14,8 +14,11 @@ from .errors import (
     status_for,
     validation_error_body,
 )
+from model.classifier import classify_daily_sales_products
 from model.restock import compute_restock
 from .schemas import (
+    ClassifyRequest,
+    ClassifyResponse,
     ErrorResponse,
     RestockRequest,
     RestockResponse,
@@ -107,3 +110,17 @@ def recommend_restock(body: RestockRequest) -> RestockResponse:
 )
 def summary(body: SummaryRequest) -> SummaryResponse:
     return generate_summary(body)
+
+
+@app.post(
+    "/classify",
+    response_model=ClassifyResponse,
+    tags=["Klasifikasi"],
+    summary="Klasifikasikan produk menjadi Fast Moving atau Slow Moving",
+    dependencies=[Depends(require_api_key)],
+    responses={400: {"model": ErrorResponse}, 401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def classify(body: ClassifyRequest) -> ClassifyResponse:
+    payload = [p.model_dump() for p in body.products]
+    result = classify_daily_sales_products(payload, method=body.method)
+    return ClassifyResponse(**result)
