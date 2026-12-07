@@ -136,10 +136,15 @@ def test_classify_with_sample_data_default_kmeans(client, sample):
     assert response.status_code == 200
     body = response.json()
     assert body["method"] == "kmeans"
-    assert body["counts"]["fast_moving"] + body["counts"]["slow_moving"] == len(sample["products"])
+    c = body["counts"]
+    assert (
+        c["fast_moving"] + c["medium_moving"] + c["slow_moving"] + c["non_moving"] + c["insufficient_data"]
+        == len(sample["products"])
+    )
     by_name = {i["name"]: i for i in body["items"]}
     assert by_name["Sosis Sapi 1kg"]["category"] == "Fast Moving"
-    assert by_name["Kentang Goreng 1kg"]["category"] == "Slow Moving"
+    assert by_name["Kentang Goreng 1kg"]["category"] == "Tidak bergerak"
+    assert by_name["Sosis Sapi 1kg"]["reason"]
 
 
 def test_classify_with_threshold_method(client, sample):
@@ -148,6 +153,8 @@ def test_classify_with_threshold_method(client, sample):
     body = response.json()
     assert body["method"] == "threshold"
     assert len(body["items"]) == len(sample["products"])
+    by_name = {i["name"]: i for i in body["items"]}
+    assert by_name["Kentang Goreng 1kg"]["category"] == "Tidak bergerak"
 
 
 def test_classify_validation_errors(client):

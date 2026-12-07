@@ -1,12 +1,12 @@
 """
-Script Pembuat Data Dummy Sesuai Kesepakatan Tim Data Science (refrensi.docx + Konfirmasi DS)
+Script Pembuat Data Dummy Sesuai Skema Tim Data Science (refrensi.docx) & Masukan Advisor 2.2
 Sindoe135 Frozen Food Ponorogo (Capstone A26-CS220)
 
-Spesifikasi Kesepakatan DS:
-- Jumlah produk: 30 produk
-- Rentang waktu simulasi: 8 minggu (56 hari / ~2 bulan)
-- Penjualan.csv memiliki kolom id_barang_masuk (FK ke Barang_masuk.csv berdasarkan FEFO)
-- Rata-rata mingguan keseluruhan produk (Mean) berada di kisaran ~21.85 pack/minggu
+Menghasilkan 4 file CSV di folder ai-service/data/:
+- 30 produk frozen food selama 8 minggu (56 hari: 30 Sep - 24 Nov 2026)
+- Sebaran realistis 3 kelas laten (FAST, MEDIUM, SLOW) + 2 kasus khusus:
+  * P029: Produk baru (baru masuk 3 hari terakhir -> status "Data belum cukup")
+  * P030: Produk tanpa penjualan 56 hari dengan sisa stok > 0 -> status "Tidak bergerak"
 """
 
 import csv
@@ -17,9 +17,10 @@ from datetime import datetime, timedelta
 random.seed(135)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data_dummy")
+DATA_DIR = os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
+# (id, nama, brand, kategori, satuan, harga_jual, harga_beli, latent_profile)
 PRODUCTS_RAW = [
     ("P001", "Dumpling Keju", "Cedea", "Dumpling", "Pack", 25000, 20000, "FAST"),
     ("P002", "Dumpling Keju", "Jafpa", "Dumpling", "Pack", 23000, 18000, "SLOW"),
@@ -30,34 +31,45 @@ PRODUCTS_RAW = [
     ("P007", "Crispy Chicken Nugget", "Kanzler", "Nugget", "Pack", 45000, 39000, "FAST"),
     ("P008", "Bakso Sapi SB", "Sumber Selera", "Bakso", "Pack", 35000, 29000, "FAST"),
     ("P009", "Kentang Goreng Shoestring", "Aviko", "Kentang", "Pack", 32000, 26000, "FAST"),
-    ("P010", "Dumpling Ayam", "Cedea", "Dumpling", "Pack", 24000, 19000, "FAST"),
-    ("P011", "Chikuwa Mini", "Cedea", "Olahan Ikan", "Pack", 22000, 17500, "FAST"),
+    ("P010", "Dumpling Ayam", "Cedea", "Dumpling", "Pack", 24000, 19000, "MEDIUM"),
+    ("P011", "Chikuwa Mini", "Cedea", "Olahan Ikan", "Pack", 22000, 17500, "MEDIUM"),
     ("P012", "Sosis Sapi Cocktail", "MaxChoice", "Sosis", "Pack", 34000, 28000, "SLOW"),
-    ("P013", "Bakso Ikan Spesial", "Sakana", "Bakso", "Pack", 26000, 21000, "SLOW"),
-    ("P014", "Siomay Ikan", "Sakana", "Dimsum", "Pack", 27000, 22000, "SLOW"),
+    ("P013", "Bakso Ikan Spesial", "Sakana", "Bakso", "Pack", 26000, 21000, "MEDIUM"),
+    ("P014", "Siomay Ikan", "Sakana", "Dimsum", "Pack", 27000, 22000, "MEDIUM"),
     ("P015", "Otak-Otak Ikan", "Minaku", "Olahan Ikan", "Pack", 19000, 15000, "FAST"),
-    ("P016", "Kaki Naga Ikan", "Minaku", "Olahan Ikan", "Pack", 20000, 15500, "SLOW"),
-    ("P017", "Bola Udang", "Cedea", "Olahan Ikan", "Pack", 26000, 21000, "SLOW"),
+    ("P016", "Kaki Naga Ikan", "Minaku", "Olahan Ikan", "Pack", 20000, 15500, "MEDIUM"),
+    ("P017", "Bola Udang", "Cedea", "Olahan Ikan", "Pack", 26000, 21000, "MEDIUM"),
     ("P018", "Bola Salmon", "Cedea", "Olahan Ikan", "Pack", 28000, 22500, "SLOW"),
-    ("P019", "Crab Stick 250g", "Cedea", "Olahan Ikan", "Pack", 21000, 16500, "FAST"),
-    ("P020", "Spicy Wings", "Fiesta", "Ayam Olahan", "Pack", 44000, 38000, "SLOW"),
-    ("P021", "Karage Ayam", "Fiesta", "Ayam Olahan", "Pack", 41000, 35000, "SLOW"),
+    ("P019", "Crab Stick 250g", "Cedea", "Olahan Ikan", "Pack", 21000, 16500, "MEDIUM"),
+    ("P020", "Spicy Wings", "Fiesta", "Ayam Olahan", "Pack", 44000, 38000, "MEDIUM"),
+    ("P021", "Karage Ayam", "Fiesta", "Ayam Olahan", "Pack", 41000, 35000, "MEDIUM"),
     ("P022", "Kentang Crinkle Cut", "MyDaibel", "Kentang", "Pack", 31000, 25500, "SLOW"),
-    ("P023", "Cireng Salju Bumbu Rujak", "Bonju", "Camilan", "Pack", 15000, 11500, "FAST"),
+    ("P023", "Cireng Salju Bumbu Rujak", "Bonju", "Camilan", "Pack", 15000, 11500, "MEDIUM"),
     ("P024", "Donat Kentang Beku", "Donita", "Camilan", "Pack", 24000, 19000, "SLOW"),
     ("P025", "Lumpia Udang Kulit Tahu", "Sakana", "Dimsum", "Pack", 29000, 23500, "SLOW"),
     ("P026", "Ekkado Puyuh", "Sakana", "Olahan Ikan", "Pack", 30000, 24500, "SLOW"),
     ("P027", "Sosis Bakar Jumbo", "Kimbo", "Sosis", "Pack", 36000, 30000, "SLOW"),
-    ("P028", "Kornet Sapi Sachet", "Pronas", "Daging Olahan", "Pack", 25000, 20000, "SLOW"),
-    ("P029", "Patty Burger Sapi", "Bernardi", "Daging Olahan", "Pack", 37000, 31000, "SLOW"),
-    ("P030", "Fish Roll", "Cedea", "Olahan Ikan", "Pack", 23000, 18000, "SLOW"),
+    ("P028", "Kornet Sapi Sachet", "Pronas", "Daging Olahan", "Pack", 25000, 20000, "MEDIUM"),
+    ("P029", "Patty Burger Sapi", "Bernardi", "Daging Olahan", "Pack", 37000, 31000, "NEW"),
+    ("P030", "Fish Roll", "Cedea", "Olahan Ikan", "Pack", 23000, 18000, "NON_MOVING"),
 ]
 
-# Simulasi 8 minggu (56 hari): 30 September 2026 s/d 24 November 2026
 NUM_DAYS = 56
 NUM_WEEKS = 8
 START_DATE = datetime(2026, 9, 30)
 REF_DATE = datetime(2026, 11, 24)
+
+
+def get_latent_profiles():
+    """Mengembalikan peta id_produk -> label laten simulasi untuk evaluasi pemulihan (recovery)."""
+    mapping = {
+        "FAST": "Fast Moving",
+        "MEDIUM": "Medium Moving",
+        "SLOW": "Slow Moving",
+        "NEW": "Data belum cukup",
+        "NON_MOVING": "Tidak bergerak",
+    }
+    return {p[0]: mapping[p[7]] for p in PRODUCTS_RAW}
 
 
 def generate_all():
@@ -69,7 +81,6 @@ def generate_all():
         for p in PRODUCTS_RAW:
             writer.writerow([p[0], p[1], p[2], p[3], p[4], p[5]])
 
-    # Simulasikan kejadian penjualan harian selama 56 hari (8 minggu)
     raw_daily_events = []
     total_sold_per_product = {p[0]: 0 for p in PRODUCTS_RAW}
 
@@ -78,27 +89,31 @@ def generate_all():
         daily_products = []
         for p in PRODUCTS_RAW:
             pid, _, _, _, satuan, harga_jual, _, profile = p
-            if pid == "P030":
-                continue  # Skenario uji penjualan 0
-            if pid == "P012":
-                # Kasus khusus: diborong sesekali dalam jumlah besar (total tinggi, tapi jarang laku / hanya 9 hari)
-                if day_offset in (3, 11, 18, 25, 33, 39, 45, 51):
-                    daily_products.append((pid, 24, satuan, harga_jual))
-                continue
-            if pid == "P019":
-                # Kasus khusus: laku rutin hampir setiap hari (~42 hari), tapi sekali beli 3-4 pack (rata-rata mingguan ~20.5, sedikit di bawah mean)
-                if random.random() < 0.78:
-                    daily_products.append((pid, random.randint(3, 4), satuan, harga_jual))
+            if profile == "NON_MOVING":
+                continue  # Tidak ada penjualan sama sekali (0) selama 56 hari
+            if profile == "NEW":
+                # Produk baru masuk 3 hari terakhir (22-24 Nov)
+                if day_offset >= NUM_DAYS - 3 and random.random() < 0.7:
+                    daily_products.append((pid, random.randint(1, 2), satuan, harga_jual))
                 continue
             if profile == "FAST":
-                # Fast moving: ~34-42 pack/minggu (~270-335 pack selama 8 minggu)
-                if random.random() < 0.80:
+                # Cepat laku: ~32-48 pack/minggu, laku hampir setiap hari (75-90% hari)
+                if random.random() < 0.84:
                     qty = random.randint(4, 9)
                     daily_products.append((pid, qty, satuan, harga_jual))
-            else:
-                # Slow moving: ~8-14 pack/minggu (~65-115 pack selama 8 minggu)
-                if random.random() < 0.35:
+            elif profile == "MEDIUM":
+                # Menengah: ~14-24 pack/minggu, laku rutin sekitar 50-65% hari
+                if random.random() < 0.58:
                     qty = random.randint(2, 5)
+                    daily_products.append((pid, qty, satuan, harga_jual))
+            else:
+                # Lambat: ~3-8 pack/minggu, jarang laku (15-28% hari)
+                if pid == "P012":
+                    # Kasus borongan sesekali (variabilitas tinggi, jarang laku)
+                    if day_offset in (5, 19, 34, 49):
+                        daily_products.append((pid, 12, satuan, harga_jual))
+                elif random.random() < 0.22:
+                    qty = random.randint(1, 3)
                     daily_products.append((pid, qty, satuan, harga_jual))
 
         random.shuffle(daily_products)
@@ -107,7 +122,6 @@ def generate_all():
             total_sold_per_product[pid] += qty
 
     # 2. Barang_masuk.csv & 3. Penyesuaian_stok.csv
-    # Buat 2 batch per produk (Batch 1: Stok Awal 30 Sep, Batch 2: Pembelian 28 Okt)
     barang_masuk_rows = []
     penyesuaian_rows = []
     product_batches = {}
@@ -119,13 +133,34 @@ def generate_all():
         pid, _, _, _, satuan, _, harga_beli, profile = p
         sold = total_sold_per_product[pid]
 
+        if profile == "NEW":
+            # Produk baru hanya punya 1 batch masuk pada 2026-11-22 (3 hari observasi)
+            bm_id = f"BM{bm_idx:03d}"
+            bm_idx += 1
+            qty_in = sold + 10
+            exp_date = (REF_DATE + timedelta(days=45)).strftime("%Y-%m-%d")
+            barang_masuk_rows.append([
+                bm_id,
+                f"PB{(pb_idx // 3) + 1:03d}",
+                "2026-11-22",
+                pid,
+                "Pembelian",
+                qty_in,
+                satuan,
+                harga_beli,
+                exp_date,
+            ])
+            pb_idx += 1
+            product_batches[pid] = [{"id": bm_id, "rem": qty_in}]
+            continue
+
         bm_id_1 = f"BM{bm_idx:03d}"
         bm_idx += 1
         bm_id_2 = f"BM{bm_idx:03d}"
         bm_idx += 1
 
         adj_qty = 0
-        if i % 7 == 0:
+        if i % 7 == 0 and profile != "NON_MOVING":
             adj_qty = random.randint(1, 2)
             alasan = random.choice([
                 ("Barang Rusak", "Kemasan bocor"),
@@ -146,10 +181,16 @@ def generate_all():
             ])
 
         if profile == "FAST":
-            target_ending_stock = random.choice([2, 3, 4, 5, 6, 8, 12])
-            exp_days = random.randint(20, 60)
+            target_ending_stock = random.choice([2, 3, 4, 5, 6, 8, 10])
+            exp_days = random.randint(25, 60)
+        elif profile == "MEDIUM":
+            target_ending_stock = random.choice([5, 8, 10, 12, 15])
+            exp_days = random.randint(18, 50)
+        elif profile == "NON_MOVING":
+            target_ending_stock = 14
+            exp_days = 7  # Sangat berisiko kedaluwarsa!
         else:
-            target_ending_stock = random.choice([4, 10, 14, 18, 22])
+            target_ending_stock = random.choice([10, 14, 18, 22])
             exp_days = random.choice([6, 9, 12, 25, 45])
 
         total_in_needed = sold + adj_qty + target_ending_stock
@@ -185,13 +226,12 @@ def generate_all():
             exp_date_2,
         ])
 
-        # Simpan sisa kuota batch1 (setelah dikurangi penyesuaian) untuk alokasi FEFO penjualan
         product_batches[pid] = [
             {"id": bm_id_1, "rem": batch1_qty - adj_qty},
             {"id": bm_id_2, "rem": batch2_qty},
         ]
 
-    # 4. Penjualan.csv lengkap dengan kolom id_barang_masuk (alokasi FEFO otomatis)
+    # 4. Penjualan.csv dengan alokasi FEFO (id_barang_masuk)
     penjualan_rows = []
     detail_idx = 1
     trx_idx = 1
@@ -230,8 +270,7 @@ def generate_all():
                             harga_jual,
                         ])
 
-    penjualan_path = os.path.join(DATA_DIR, "Penjualan.csv")
-    with open(penjualan_path, "w", newline="", encoding="utf-8") as f:
+    with open(os.path.join(DATA_DIR, "Penjualan.csv"), "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow([
             "id_detail_penjualan",
@@ -245,8 +284,7 @@ def generate_all():
         ])
         writer.writerows(penjualan_rows)
 
-    bm_path = os.path.join(DATA_DIR, "Barang_masuk.csv")
-    with open(bm_path, "w", newline="", encoding="utf-8") as f:
+    with open(os.path.join(DATA_DIR, "Barang_masuk.csv"), "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow([
             "id_barang_masuk",
@@ -261,8 +299,7 @@ def generate_all():
         ])
         writer.writerows(barang_masuk_rows)
 
-    ps_path = os.path.join(DATA_DIR, "Penyesuaian_stok.csv")
-    with open(ps_path, "w", newline="", encoding="utf-8") as f:
+    with open(os.path.join(DATA_DIR, "Penyesuaian_stok.csv"), "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow([
             "id_pergerakan_stok",
@@ -276,15 +313,11 @@ def generate_all():
         ])
         writer.writerows(penyesuaian_rows)
 
-    weekly_avgs = [total_sold_per_product[p[0]] / NUM_WEEKS for p in PRODUCTS_RAW]
-    overall_mean = sum(weekly_avgs) / len(weekly_avgs)
-
-    print(f"Berhasil membuat 4 file CSV data dummy (8 Minggu / 56 Hari) di: {DATA_DIR}")
+    print(f"Berhasil membuat 4 file CSV data dummy (8 Minggu / 56 Hari, 3 Kelas + 2 Kasus Khusus) di: {DATA_DIR}")
     print(f"- Produk.csv           : {len(PRODUCTS_RAW)} produk")
     print(f"- Barang_masuk.csv     : {len(barang_masuk_rows)} baris batch")
-    print(f"- Penjualan.csv        : {len(penjualan_rows)} baris detail alokasi FEFO (dengan id_barang_masuk)")
+    print(f"- Penjualan.csv        : {len(penjualan_rows)} baris detail alokasi FEFO")
     print(f"- Penyesuaian_stok.csv : {len(penyesuaian_rows)} baris penyesuaian")
-    print(f"- Mean Rata-rata Penjualan Mingguan Toko: {overall_mean:.2f} pack/minggu")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,13 @@ MAX_PRODUCTS = 500
 MAX_SUMMARY_ITEMS = 200
 
 Status = Literal["kritis", "waspada", "aman"]
-MovementCategory = Literal["Fast Moving", "Slow Moving"]
+MovementCategory = Literal[
+    "Fast Moving",
+    "Medium Moving",
+    "Slow Moving",
+    "Tidak bergerak",
+    "Data belum cukup",
+]
 ClassifyMethod = Literal["kmeans", "threshold"]
 ProductId = int | str
 Quantity = Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -163,13 +169,19 @@ class ClassifyItem(BaseModel):
     avg_daily_sales: Number
     avg_weekly_sales: Number
     active_sales_days: int
+    sales_day_ratio: Number
+    sales_cv: Number
     stock_turnover: Number
     category: MovementCategory
+    reason: str
 
 
 class ClassifyCounts(BaseModel):
     fast_moving: int
+    medium_moving: int
     slow_moving: int
+    non_moving: int
+    insufficient_data: int
 
 
 class ClassifyResponse(BaseModel):
