@@ -311,15 +311,15 @@ sindoe135-ai-service/
 ### Perintah Menjalankan Script:
 1. **Membuat ulang 4 file CSV Data Dummy (8 Minggu / 56 Hari):**
    ```bash
-   python ai-service/generate_dummy_data.py
+   python generate_dummy_data.py
    ```
 2. **Menjalankan Evaluasi & Tabel Perbandingan Model (*Threshold* vs *K-Means*):**
    ```bash
-   python ai-service/model/evaluate_models.py
+   python model/evaluate_models.py
    ```
 3. **Menjalankan Pengujian Otomatis (*Unit Tests*):**
    ```bash
-   python ai-service/tests/test_classifier.py
+   python tests/test_classifier.py
    ```
    Atau jalankan seluruh suite pengujian (klasifikasi, restock, ringkasan AI, dan endpoint API) dengan `pytest`:
    ```bash
