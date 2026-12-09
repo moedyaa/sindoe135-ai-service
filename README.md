@@ -29,10 +29,10 @@ Berdasarkan dokumen skema data bersama tim Data Science (`refrensi.docx`) dan da
 3. **`barang_masuk.csv`**: `id_barang_masuk`, `id_pembelian`, `tanggal_masuk`, `id_produk`, `jenis_penerimaan`, `jumlah_masuk`, `satuan_stok`, `harga_beli_satuan`, `tanggal_kedaluwarsa`
 4. **`penyesuaian_stok.csv`**: `id_pergerakan_stok`, `tanggal`, `id_produk`, `id_barang_masuk`, `jenis_pergerakan`, `jumlah`, `satuan_stok`, `keterangan`
 
-Dari keempat tabel tersebut, modul `model/classifier.py` mengekstraksi **4 fitur multi-dimensi** (selaras dengan masukan Advisor Bagian 2.2) yang distandardisasi (*Z-Score StandardScaler*) sebelum masuk ke K-Means:
-* **`log_avg_weekly_sales`**: $\ln(1 + \text{rata\_rata\_mingguan})$ — transformasi `log1p` untuk meredam sebaran penjualan miring (ala Pareto).
-* **`sales_day_ratio`**: $\frac{\text{Jumlah Hari Terjual}}{\text{Hari Observasi}}$ — mengukur konsistensi permintaan harian (rentang `0.0`–`1.0`).
-* **`sales_cv`**: Koefisien variasi penjualan mingguan ($\frac{\sigma}{\mu}$) — membedakan produk laku rutin dari produk yang hanya diborong sesekali.
+Dari keempat tabel tersebut, modul `model/classifier.py` merekonstruksi buku besar stok harian untuk **menangani hari/minggu *stock-out*** (sesuai masukan Advisor Bagian 2.2d: hari/minggu kehabisan stok tidak dihitung sebagai permintaan nol), lalu mengekstraksi **4 fitur multi-dimensi** yang distandardisasi (*Z-Score StandardScaler*) sebelum masuk ke K-Means:
+* **`log_avg_weekly_sales`**: $\ln(1 + \text{rata\_rata\_mingguan\_berstok})$ — transformasi `log1p` untuk meredam sebaran penjualan miring (ala Pareto).
+* **`sales_day_ratio`**: $\frac{\text{Jumlah Hari Terjual}}{\text{Hari Berstok Aktif}}$ — mengukur konsistensi permintaan harian saat barang tersedia (rentang `0.0`–`1.0`).
+* **`sales_cv`**: Koefisien variasi laju penjualan mingguan ($\frac{\sigma}{\mu}$) pada minggu berstok aktif — membedakan produk laku rutin dari produk yang hanya diborong sesekali.
 * **`stock_to_sales_ratio`**: $\ln\left(1 + \frac{\text{Stok Akhir}}{\max(\text{Rata-rata Mingguan}, 0.1)}\right)$ — rasio persediaan terhadap kecepatan jual.
 
 Selain 3 kelas utama (**Fast Moving**, **Medium Moving**, **Slow Moving**), diterapkan **2 status aturan khusus** sebelum proses klastering:
@@ -48,27 +48,27 @@ Setiap produk juga dilengkapi teks **`reason`** untuk ditampilkan di *dashboard*
 Untuk menentukan metode klasifikasi terbaik secara lebih sah (tidak hanya bergantung pada metrik internal klaster), tim membandingkan dua konfigurasi model pada **dataset final tim Data Science** (**55 produk *frozen food*, 487 detail penjualan / 305 transaksi selama 1 Oktober – 24 November 2026 / 55 hari**) menggunakan evaluasi berlapis:
 
 1. **Konfigurasi 1 — Aturan Ambang Batas 3 Kelas (*Threshold* Persentil P33/P67):**
-   * Memisahkan produk aktif menggunakan persentil ke-33 (`3.5634 pack/minggu`) dan ke-67 (`6.3641 pack/minggu`) pada rata-rata penjualan mingguan (selaras dengan `analisistreshold.py` tim DS).
+   * Memisahkan produk aktif menggunakan persentil ke-33 (`4.1995 pack/minggu`) dan ke-67 (`9.6938 pack/minggu`) pada rata-rata penjualan mingguan berstok (selaras dengan `analisistreshold.py` tim DS).
 2. **Konfigurasi 2 — *K-Means Clustering* ($K=3$, Reproducible):**
-   * Menggunakan 4 fitur multi-dimensi terstandarisasi (*Z-Score*), `random_state=42`, `n_init=10` (K-Means++), lalu mengurutkan klaster menurut pusat kecepatan jual (`log_avg_weekly_sales`) agar label **Fast**, **Medium**, dan **Slow** konsisten.
+   * Menggunakan 4 fitur multi-dimensi terstandarisasi (*Z-Score*, sudah menangani hari/minggu *stock-out*), `random_state=42`, `n_init=10` (K-Means++), lalu mengurutkan klaster menurut pusat kecepatan jual (`log_avg_weekly_sales`) agar label **Fast**, **Medium**, dan **Slow** konsisten.
 
-### Tabel Hasil Perbandingan Evaluasi Model (Dataset Final Tim DS: 55 Produk, 55 Hari)
+### Tabel Hasil Perbandingan Evaluasi Model (Dataset Final Tim DS: 55 Produk, 55 Hari, *Stock-out Aware*)
 
 | Metrik Evaluasi | Konfigurasi 1: *Threshold* Persentil (P33/P67) | Konfigurasi 2: *K-Means* ($K=3$, 4 Fitur) | Keterangan / Interpretasi |
 | :--- | :---: | :---: | :--- |
-| **1. Stabilitas Antarblok Okt vs Nov (ARI)** | `0.0570` (`32.73%`) | `0.0125` (`30.91%`) | Rendah di kedua model karena **29 dari 55 produk kehabisan stok (`stok = 0`)** pada paruh akhir sehingga penjualan Blok 2 terpotong (*stock-out*). |
-| **2. Sensitivitas Ambang Threshold ($\pm 15\%$)** | `5` / `11` produk pindah | *N/A (non-threshold)* | Pergeseran ambang $\pm 15\%$ memindahkan hingga 11 produk di wilayah perbatasan (*Medium*). |
+| **1. Stabilitas Antarblok Okt vs Nov (ARI)** *(n=43 berstok ≥7h)* | `0.1829` (`48.84%`) | **`0.1875`** (**`55.81%`**) | Setelah penanganan *stock-out*, stabilitas naik tajam dari `0.0125` ke `0.1875`; *K-Means* lebih stabil daripada *Threshold*. |
+| **2. Sensitivitas Ambang Threshold ($\pm 15\%$)** | `7` / `3` produk pindah | *N/A (non-threshold)* | Pergeseran ambang $\pm 15\%$ memindahkan hingga 7 produk di wilayah perbatasan (*Medium*). |
 | **3. Kesesuaian Tindakan: Deteksi Risiko Expired $\le 14$h** | `100.0%` (1/1) | `100.0%` (1/1) | Produk berisiko kedaluwarsa (`P018`, stok 91 pack, sisa 10 hari) tepat masuk *Slow Moving* untuk ditahan restock. |
-| **   Kesesuaian Tindakan: Fast Stok $\le 5$ (Prioritas)** | `18` produk | **`27` produk** | *K-Means* menangkap lebih banyak produk laris/rutin yang stoknya menipis (`<= 5 pack`) sebagai prioritas pemesanan. |
-| **4. [Pendukung] Silhouette Score** *(↑ lebih baik)* | `0.2303` | **`0.4024`** | Dilaporkan sebagai pendukung geometri klaster; *K-Means* jauh lebih terpisah di ruang 4 fitur. |
-| **   [Pendukung] Davies-Bouldin Index** *(↓ baik)* | `1.1172` | **`0.9126`** | Klaster *K-Means* lebih rapat dan memiliki tumpukan antar-klaster lebih kecil. |
-| **Kesepakatan Antar-Model (*Threshold* vs *K-Means*)** | `32/55` (`58.18%`) | Kappa = `0.3728` / ARI = `0.3465` | Perbedaan utama ada pada batas *Fast/Medium* dan *Slow* karena *K-Means* ikut mempertimbangkan rasio stok & konsistensi (`CV`). |
-| **Distribusi Kelas (55 Produk)** | 18 Fast, 19 Med, 18 Slow | 30 Fast, 18 Med, 7 Slow | *Threshold* membagi sama rata (sepertigaan), sedangkan *K-Means* mengisolasi 7 produk benar-benar lambat berstok menumpuk sebagai *Slow Moving*. |
+| **   Kesesuaian Tindakan: Fast Stok $\le 5$ (Prioritas)** | `18` produk | `16` produk | Seluruh produk *Fast Moving* dengan stok menipis (`<= 5 pack`) teridentifikasi sebagai prioritas pemesanan. |
+| **4. [Pendukung] Silhouette Score** *(↑ lebih baik)* | `0.3582` | **`0.4105`** | Dilaporkan sebagai pendukung geometri klaster; *K-Means* lebih terpisah di ruang 4 fitur. |
+| **   [Pendukung] Davies-Bouldin Index** *(↓ baik)* | `0.8101` | **`0.7628`** | Klaster *K-Means* lebih rapat dan memiliki tumpukan antar-klaster lebih kecil. |
+| **Kesepakatan Antar-Model (*Threshold* vs *K-Means*)** | **`52/55` (`94.55%`)** | **Kappa = `0.9180` / ARI = `0.8341`** | Setelah *stock-out* ditangani, kedua metode sangat konsisten (hanya berbeda pada 3 produk perbatasan). |
+| **Distribusi Kelas (55 Produk)** | 18 Fast, 19 Med, 18 Slow | 16 Fast, 22 Med, 17 Slow | Distribusi kedua model seimbang; produk cepat habis karena *stock-out* (mis. `P048`: 49 pack dalam 6 hari berstok) tepat masuk *Fast Moving*. |
 
 > **Catatan Kejujuran & Keputusan Implementasi:**  
-> Pada dataset final DS, seluruh 55 produk memiliki observasi 55 hari dan minimal 3 penjualan sehingga status khusus `Tidak bergerak` dan `Data belum cukup` tidak terpicu pada sampel ini (keduanya tetap aktif dan teruji pada *unit test* untuk data produksi harian). Selain itu, banyak produk mengalami *stock-out* (29 produk bersisa 0 pack) yang menurunkan stabilitas antarblok Okt vs Nov.  
-> Untuk tahap validasi akhir di Minggu 4, kami merencanakan sesi singkat (20–30 menit) meminta pemilik/pegawai UMKM melabeli produk sebagai *Fast/Medium/Slow* (`ground_truth_map` pada `model/evaluate_models.py`) guna menghitung akurasi, *macro-F1*, dan *Cohen's Kappa* terhadap *ground truth* toko.  
-> Untuk saat ini, **K-Means ($K=3$, 4 fitur)** dipasang sebagai model *default* pada `POST /classify` (dengan opsi `method="threshold"` tetap tersedia apabila pemilik lebih menyukai pembagian persentil sederhana).
+> Pada dataset final DS, **32 dari 55 produk pernah mengalami *stock-out*** (`29` bersisa 0 pack di akhir periode). Sesuai saran Advisor Bagian 2.2d, hari/minggu ketika stok 0 tidak lagi dihitung sebagai permintaan nol sehingga kesepakatan antar-model meningkat dari `58.18%` menjadi **`94.55%`** dan distribusi K-Means menjadi seimbang (`16 Fast, 22 Med, 17 Slow`). Pada jendela penuh 55 hari, semua produk terjual minimal 3 pack sehingga status `Tidak bergerak` & `Data belum cukup` tidak terpicu; namun pada jendela 14 hari (`POST /classify`), **9 produk berstok tanpa penjualan 14 hari terakhir** (termasuk `P018`) otomatis terdeteksi sebagai **`Tidak bergerak`**.  
+> Untuk tahap validasi akhir di Minggu 4, kami merencanakan sesi singkat (20–30 menit) meminta pemilik/pegawai UMKM melabeli 30–40 produk sebagai *Fast/Medium/Slow* (`ground_truth_map` pada `model/evaluate_models.py`) guna menghitung akurasi, *macro-F1*, dan *Cohen's Kappa* terhadap *ground truth* toko.  
+> Untuk saat ini, **K-Means ($K=3$, 4 fitur)** dipasang sebagai model *default* pada `POST /classify` (dengan opsi `method="threshold"` tetap tersedia apabila hasil validasi owner nanti menunjukkan metode lebih sederhana lebih disukai).
 
 ---
 
@@ -279,7 +279,9 @@ sindoe135-ai-service/
 ├── requirements-dev.txt       # Daftar pustaka pengembangan & pengujian (pytest, httpx)
 ├── pytest.ini                 # Konfigurasi pytest
 ├── .env.example               # Contoh konfigurasi environment variable
-├── docs/                      # Dokumen tanggapan advisor & referensi proyek
+├── render.yaml                # Blueprint deploy otomatis ke Render (Free web service)
+├── .github/workflows/ci.yml   # GitHub Actions CI: otomatis jalankan pytest & evaluasi di Linux
+├── docs/                      # Dokumen tanggapan advisor & lembar_validasi_owner.csv (36 produk)
 ├── data/                      # Dataset final tim DS (produk, penjualan, barang_masuk, penyesuaian_stok) & sample_products.json (fixture uji API)
 ├── api/
 │   ├── __init__.py
@@ -312,6 +314,10 @@ sindoe135-ai-service/
    ```bash
    python model/evaluate_models.py
    ```
+   Setelah sesi pelabelan pemilik/pegawai UMKM selesai pada `docs/lembar_validasi_owner.csv`, jalankan dengan flag `--ground-truth` untuk menghitung Akurasi, *Macro-F1*, dan *Cohen's Kappa* terhadap label asli toko:
+   ```bash
+   python model/evaluate_models.py --ground-truth docs/lembar_validasi_owner.csv
+   ```
 2. **Menjalankan Pengujian Otomatis (*Unit Tests*):**
    ```bash
    python tests/test_classifier.py
@@ -330,6 +336,9 @@ sindoe135-ai-service/
 uvicorn api.main:app --reload
 ```
 Buka dokumentasi interaktif di <http://127.0.0.1:8000/docs>.
+
+### Deployment Online (Render Blueprint)
+Repositori sudah dilengkapi [render.yaml](render.yaml) untuk deploy langsung ke **Render Free Web Service** (`healthCheckPath: /health`, region `singapore`). Di dashboard Render cukup hubungkan repo ini (Blueprint) lalu isi 2 secret environment variable: `SERVICE_API_KEY` (kunci internal untuk backend FS) dan `LLM_API_KEY` (API Key Gemini dari Google AI Studio).
 
 ### Konfigurasi `.env`
 Salin `.env.example` menjadi `.env` (file `.env` tidak ikut di-commit):
