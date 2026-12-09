@@ -25,9 +25,9 @@ class TestProductClassification(unittest.TestCase):
         cls.data_dir = os.path.join(BASE_DIR, "data")
 
     def test_01_dataset_loading_and_4_features(self):
-        """Memastikan 4 CSV terbaca dan menghasilkan 4 fitur multi-dimensi + hari observasi."""
+        """Memastikan 4 CSV final tim DS (55 produk) terbaca dan menghasilkan 4 fitur multi-dimensi."""
         features = load_and_extract_features(self.data_dir)
-        self.assertEqual(len(features), 30)
+        self.assertEqual(len(features), 55)
         for item in features:
             for key in (
                 "id_produk",
@@ -39,25 +39,35 @@ class TestProductClassification(unittest.TestCase):
             ):
                 self.assertIn(key, item)
             self.assertGreaterEqual(item["stok_akhir"], 0)
+            self.assertEqual(item["observation_days"], 55)
 
     def test_02_compare_threshold_vs_kmeans_advisor_metrics(self):
-        """Memastikan evaluasi mencakup Stabilitas ARI, Sensitivitas, Recovery, Aksi, serta Silhouette/DBI."""
+        """Memastikan evaluasi dataset final DS mencakup Stabilitas, Kesepakatan, Sensitivitas, Aksi, serta Silhouette/DBI."""
         result = evaluate_and_compare(self.data_dir)
         tm = result["threshold_metrics"]
         km = result["kmeans_metrics"]
 
-        self.assertGreaterEqual(tm["stability"]["ari_blocks"], 0.5)
-        self.assertGreaterEqual(km["stability"]["ari_blocks"], 0.5)
-        self.assertGreaterEqual(km["recovery"]["macro_f1"], 0.8)
-        self.assertGreaterEqual(km["recovery"]["cohen_kappa"], 0.8)
-        self.assertGreater(km["silhouette_score"], 0.0)
+        self.assertEqual(result["jumlah_produk_uji"], 55)
+        self.assertEqual(result["periode_hari"], 55)
+        self.assertIn("ari_blocks", tm["stability"])
+        self.assertIn("ari_blocks", km["stability"])
+        self.assertIn("cohen_kappa", result["cross_model_agreement"])
+        self.assertEqual(tm["actionability"]["expiry_flag_rate_pct"], 100.0)
+        self.assertEqual(km["actionability"]["expiry_flag_rate_pct"], 100.0)
+        self.assertGreater(km["silhouette_score"], tm["silhouette_score"])
+        self.assertLess(km["davies_bouldin_index"], tm["davies_bouldin_index"])
         self.assertLess(km["davies_bouldin_index"], 2.0)
 
-        # Pastikan 2 status aturan khusus terdeteksi di kedua metode
-        self.assertEqual(km["distribution"].get("Tidak bergerak"), 1)
-        self.assertEqual(km["distribution"].get("Data belum cukup"), 1)
-        self.assertEqual(tm["distribution"].get("Tidak bergerak"), 1)
-        self.assertEqual(tm["distribution"].get("Data belum cukup"), 1)
+        # Pastikan seluruh 55 produk terklasifikasi
+        self.assertEqual(sum(tm["distribution"].values()), 55)
+        self.assertEqual(sum(km["distribution"].values()), 55)
+        self.assertIsNone(tm["ground_truth"])
+        self.assertIsNone(km["ground_truth"])
+
+        # Uji dukungan validasi ground truth opsional (untuk tahap validasi pemilik UMKM)
+        sample_gt = {"P036": "Fast Moving", "P018": "Slow Moving"}
+        res_with_gt = evaluate_and_compare(self.data_dir, ground_truth_map=sample_gt)
+        self.assertEqual(res_with_gt["kmeans_metrics"]["ground_truth"]["accuracy_pct"], 100.0)
 
     def test_03_api_classification_3_classes_and_2_special_rules(self):
         """Menguji 3 kelas (Fast/Medium/Slow) + 'Tidak bergerak' + 'Data belum cukup' + alasan."""

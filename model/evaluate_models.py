@@ -2,28 +2,29 @@
 Script Evaluasi & Perbandingan 2 Konfigurasi Model Klasifikasi (Threshold Persentil 3 Kelas vs K-Means K=3)
 Penanggung Jawab: Pramudya Tien Meylandri (AE - A26-CS220)
 
-Menerapkan metode evaluasi yang lebih sah sesuai masukan Advisor (Bagian 2.2b):
-1. Pemulihan Kelas Simulasi (Recovery): Accuracy, Macro-F1, Cohen's Kappa, dan ARI
-   (bersifat indikatif untuk menguji pipeline sebelum validasi label ahli dari owner/pegawai).
-2. Stabilitas Antarblok Waktu: membagi 8 minggu menjadi Blok 1 (Minggu 1-4) vs Blok 2 (Minggu 5-8)
-   dan mengukur ARI antarblok serta % produk stabil.
+Menerapkan evaluasi berlapis pada dataset final tim Data Science (55 produk, 1 Okt - 24 Nov 2026)
+sesuai masukan Advisor (Bagian 2.2b):
+1. Stabilitas Antarblok Waktu: membagi periode menjadi Blok 1 (1-27 Okt) vs Blok 2 (28 Okt-24 Nov)
+   dan mengukur ARI antarblok serta % produk stabil (disertai catatan dampak stock-out).
+2. Kesepakatan Antar-Model (Threshold vs K-Means): mengukur % kesamaan, Cohen's Kappa, dan ARI.
 3. Sensitivitas Ambang Threshold (+/- 15%): mengukur berapa produk berpindah kelas saat ambang digeser.
 4. Kesesuaian Tindakan (Actionability): memeriksa ketepatan pembeda tindakan operasional
    (deteksi risiko kedaluwarsa pada Slow/Tidak bergerak & prioritas restock pada Fast stok menipis).
-5. Silhouette Score & Davies-Bouldin Index: dilaporkan sebagai pendukung geometri klaster, bukan penentu tunggal.
+5. Silhouette Score & Davies-Bouldin Index: dilaporkan sebagai pendukung geometri klaster.
+6. Validasi Ground Truth (Opsional): jika label validasi pemilik/pegawai toko tersedia (`ground_truth_map`),
+   menghitung Accuracy, Macro-F1, Cohen's Kappa, dan ARI terhadap label asli toko.
 """
 
 import math
 import os
 import sys
 from collections import Counter
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from generate_dummy_data import get_latent_profiles
 from model.classifier import (
     EXPIRY_WARNING_DAYS,
     LOW_STOCK_THRESHOLD,
@@ -144,7 +145,7 @@ def compute_actionability_metrics(features: List[Dict], labels: List[str]) -> Di
     Mengukur kesesuaian tindakan operasional:
     - expiry_risk_flagged: berapa produk dengan sisa umur simpan <= 14 hari (stok > 0)
       yang tergolong Slow Moving / Tidak bergerak (harus ditahan restock / promosi).
-    - fast_low_stock_count: produk Fast Moving dengan stok <= 5 pack (prioritas utama restock).
+    - fast_low_stock_priority: produk Fast Moving dengan stok <= 5 pack (prioritas utama restock).
     """
     near_expiry_total = 0
     near_expiry_flagged = 0
@@ -167,10 +168,22 @@ def compute_actionability_metrics(features: List[Dict], labels: List[str]) -> Di
     }
 
 
-def evaluate_and_compare(data_dir: str) -> Dict:
-    # 1. Ekstraksi fitur jendela penuh 8 minggu (30 Sep - 24 Nov 2026)
+def _evaluate_ground_truth(y_true: List[str], y_pred: List[str]) -> Dict:
+    return {
+        "accuracy_pct": round(sum(1 for a, b in zip(y_true, y_pred) if a == b) / max(len(y_true), 1) * 100, 2),
+        "macro_f1": compute_macro_f1(y_true, y_pred),
+        "cohen_kappa": compute_cohen_kappa(y_true, y_pred),
+        "ari": compute_adjusted_rand_index(y_true, y_pred),
+    }
+
+
+def evaluate_and_compare(
+    data_dir: str,
+    ground_truth_map: Optional[Dict[str, str]] = None,
+) -> Dict:
+    # 1. Ekstraksi fitur jendela penuh dataset final DS (1 Okt - 24 Nov 2026 = 55 hari / ~8 minggu)
     features_full = load_and_extract_features(
-        data_dir, reference_date="2026-11-24", start_date="2026-09-30"
+        data_dir, reference_date="2026-11-24", start_date="2026-10-01"
     )
 
     thresh_clf = ThresholdClassifier(low_percentile=33.33, high_percentile=66.67, shift_factor=1.0)
@@ -179,26 +192,19 @@ def evaluate_and_compare(data_dir: str) -> Dict:
     kmeans_clf = KMeansClassifier(n_clusters=3, n_init=10, random_state=42)
     labels_kmeans, scaled_active, active_indices = kmeans_clf.fit_predict(features_full)
 
-    # 2. Pemulihan kelas simulasi (Recovery) — indikator pipeline, bukan label owner asli
-    latent_map = get_latent_profiles()
-    y_true = [latent_map.get(x["id_produk"], "Slow Moving") for x in features_full]
+    # 2. Validasi opsional terhadap label ground truth pemilik/pegawai UMKM (jika tersedia)
+    gt_thresh = None
+    gt_kmeans = None
+    y_true: Optional[List[str]] = None
+    if ground_truth_map:
+        paired_idx = [i for i, x in enumerate(features_full) if x["id_produk"] in ground_truth_map]
+        if paired_idx:
+            y_true = [ground_truth_map[features_full[i]["id_produk"]] for i in paired_idx]
+            gt_thresh = _evaluate_ground_truth(y_true, [labels_thresh[i] for i in paired_idx])
+            gt_kmeans = _evaluate_ground_truth(y_true, [labels_kmeans[i] for i in paired_idx])
 
-    rec_thresh = {
-        "accuracy_pct": round(sum(1 for a, b in zip(y_true, labels_thresh) if a == b) / len(y_true) * 100, 2),
-        "macro_f1": compute_macro_f1(y_true, labels_thresh),
-        "cohen_kappa": compute_cohen_kappa(y_true, labels_thresh),
-        "ari": compute_adjusted_rand_index(y_true, labels_thresh),
-    }
-    rec_kmeans = {
-        "accuracy_pct": round(sum(1 for a, b in zip(y_true, labels_kmeans) if a == b) / len(y_true) * 100, 2),
-        "macro_f1": compute_macro_f1(y_true, labels_kmeans),
-        "cohen_kappa": compute_cohen_kappa(y_true, labels_kmeans),
-        "ari": compute_adjusted_rand_index(y_true, labels_kmeans),
-    }
-
-    # 3. Stabilitas antarblok waktu: Blok 1 (Minggu 1-4) vs Blok 2 (Minggu 5-8)
-    # Evaluasi pada produk yang sudah ada sejak awal (observation_days >= 28 di kedua blok)
-    feat_b1 = load_and_extract_features(data_dir, reference_date="2026-10-27", start_date="2026-09-30")
+    # 3. Stabilitas antarblok waktu: Blok 1 (1-27 Okt) vs Blok 2 (28 Okt-24 Nov)
+    feat_b1 = load_and_extract_features(data_dir, reference_date="2026-10-27", start_date="2026-10-01")
     feat_b2 = load_and_extract_features(data_dir, reference_date="2026-11-24", start_date="2026-10-28")
 
     b1_t = ThresholdClassifier().fit_predict(feat_b1)
@@ -206,12 +212,16 @@ def evaluate_and_compare(data_dir: str) -> Dict:
     b1_k, _, _ = KMeansClassifier(n_clusters=3, n_init=10, random_state=42).fit_predict(feat_b1)
     b2_k, _, _ = KMeansClassifier(n_clusters=3, n_init=10, random_state=42).fit_predict(feat_b2)
 
-    valid_stab_idx = [i for i in range(len(feat_b1)) if feat_b1[i]["observation_days"] >= 7 and feat_b2[i]["observation_days"] >= 7]
+    valid_stab_idx = [
+        i for i in range(len(feat_b1))
+        if feat_b1[i]["observation_days"] >= 7 and feat_b2[i]["observation_days"] >= 7
+    ]
     b1_t_v = [b1_t[i] for i in valid_stab_idx]
     b2_t_v = [b2_t[i] for i in valid_stab_idx]
     b1_k_v = [b1_k[i] for i in valid_stab_idx]
     b2_k_v = [b2_k[i] for i in valid_stab_idx]
 
+    stockout_count = sum(1 for x in features_full if x["stok_akhir"] == 0)
     stab_thresh = {
         "ari_blocks": compute_adjusted_rand_index(b1_t_v, b2_t_v),
         "stable_pct": round(sum(1 for a, b in zip(b1_t_v, b2_t_v) if a == b) / max(len(valid_stab_idx), 1) * 100, 2),
@@ -223,17 +233,26 @@ def evaluate_and_compare(data_dir: str) -> Dict:
         "switched_count": sum(1 for a, b in zip(b1_k_v, b2_k_v) if a != b),
     }
 
-    # 4. Sensitivitas ambang Threshold (+/- 15%)
+    # 4. Kesepakatan antar-model (Threshold vs K-Means)
+    same_tk = sum(1 for a, b in zip(labels_thresh, labels_kmeans) if a == b)
+    cross_agreement = {
+        "same_count": same_tk,
+        "agreement_pct": round(same_tk / max(len(features_full), 1) * 100, 2),
+        "cohen_kappa": compute_cohen_kappa(labels_thresh, labels_kmeans),
+        "ari": compute_adjusted_rand_index(labels_thresh, labels_kmeans),
+    }
+
+    # 5. Sensitivitas ambang Threshold (+/- 15%)
     labels_t_minus = ThresholdClassifier(shift_factor=0.85).fit_predict(features_full)
     labels_t_plus = ThresholdClassifier(shift_factor=1.15).fit_predict(features_full)
     switched_minus = sum(1 for a, b in zip(labels_thresh, labels_t_minus) if a != b)
     switched_plus = sum(1 for a, b in zip(labels_thresh, labels_t_plus) if a != b)
 
-    # 5. Kesesuaian tindakan operasional
+    # 6. Kesesuaian tindakan operasional
     action_thresh = compute_actionability_metrics(features_full, labels_thresh)
     action_kmeans = compute_actionability_metrics(features_full, labels_kmeans)
 
-    # 6. Pendukung geometri klaster (hanya pada produk aktif yang masuk klastering)
+    # 7. Pendukung geometri klaster (hanya pada produk aktif yang masuk klastering)
     active_t_labels = [labels_thresh[i] for i in active_indices]
     active_k_labels = [labels_kmeans[i] for i in active_indices]
     sil_thresh = compute_silhouette_score(scaled_active, active_t_labels)
@@ -244,9 +263,14 @@ def evaluate_and_compare(data_dir: str) -> Dict:
     dist_thresh = dict(Counter(labels_thresh))
     dist_kmeans = dict(Counter(labels_kmeans))
 
-    # Keputusan pemilihan berdasarkan gabungan stabilitas, recovery, dan actionability
-    score_k = stab_kmeans["ari_blocks"] + rec_kmeans["macro_f1"]
-    score_t = stab_thresh["ari_blocks"] + rec_thresh["macro_f1"]
+    # Keputusan pemilihan model
+    if gt_kmeans and gt_thresh:
+        score_k = gt_kmeans["macro_f1"] + stab_kmeans["ari_blocks"]
+        score_t = gt_thresh["macro_f1"] + stab_thresh["ari_blocks"]
+    else:
+        score_k = (action_kmeans["expiry_flag_rate_pct"] / 100.0) + sil_kmeans - 0.5 * dbi_kmeans
+        score_t = (action_thresh["expiry_flag_rate_pct"] / 100.0) + sil_thresh - 0.5 * dbi_thresh
+
     selected_model = (
         "K-Means Clustering (K=3, 4 Fitur Terstandarisasi)"
         if score_k >= score_t
@@ -256,14 +280,17 @@ def evaluate_and_compare(data_dir: str) -> Dict:
     return {
         "jumlah_produk_uji": len(features_full),
         "periode_minggu": 8,
-        "periode_hari": 56,
+        "periode_hari": 55,
+        "rentang_tanggal": "2026-10-01 s.d. 2026-11-24",
+        "stockout_count": stockout_count,
         "threshold_cutoffs": {"p33": thresh_clf.p_low_, "p67": thresh_clf.p_high_},
         "threshold_sensitivity": {
             "shift_minus_15_switched": switched_minus,
             "shift_plus_15_switched": switched_plus,
         },
+        "cross_model_agreement": cross_agreement,
         "threshold_metrics": {
-            "recovery": rec_thresh,
+            "ground_truth": gt_thresh,
             "stability": stab_thresh,
             "actionability": action_thresh,
             "silhouette_score": sil_thresh,
@@ -271,7 +298,7 @@ def evaluate_and_compare(data_dir: str) -> Dict:
             "distribution": dist_thresh,
         },
         "kmeans_metrics": {
-            "recovery": rec_kmeans,
+            "ground_truth": gt_kmeans,
             "stability": stab_kmeans,
             "actionability": action_kmeans,
             "silhouette_score": sil_kmeans,
@@ -290,9 +317,9 @@ def evaluate_and_compare(data_dir: str) -> Dict:
                 "sisa_hari_kedaluwarsa": item["sisa_hari_kedaluwarsa"],
                 "pred_threshold": lt,
                 "pred_kmeans": lk,
-                "latent_simulasi": gt,
+                "ground_truth": ground_truth_map.get(item["id_produk"]) if ground_truth_map else None,
             }
-            for item, lt, lk, gt in zip(features_full, labels_thresh, labels_kmeans, y_true)
+            for item, lt, lk in zip(features_full, labels_thresh, labels_kmeans)
         ],
     }
 
@@ -301,28 +328,32 @@ def print_report(result: Dict) -> None:
     tm = result["threshold_metrics"]
     km = result["kmeans_metrics"]
     sens = result["threshold_sensitivity"]
+    agr = result["cross_model_agreement"]
     print("=" * 94)
     print("HASIL EVALUASI & PERBANDINGAN 2 KONFIGURASI MODEL (3 KELAS + 2 STATUS ATURAN)")
-    print(f"Sampel Uji      : {result['jumlah_produk_uji']} produk (Periode {result['periode_minggu']} Minggu / {result['periode_hari']} Hari)")
+    print(f"Dataset DS Final: {result['jumlah_produk_uji']} produk ({result['rentang_tanggal']} / {result['periode_hari']} Hari)")
     print(f"Ambang Threshold: Slow < {result['threshold_cutoffs']['p33']} | Medium < {result['threshold_cutoffs']['p67']} | Fast >= {result['threshold_cutoffs']['p67']} pack/minggu")
     print("=" * 94)
-    print(f"{'Metrik Evaluasi (Indikatif pada Simulasi)':<44} | {'Threshold (P33/P67)':<22} | {'K-Means (K=3, 4 Fitur)':<22}")
+    print(f"{'Metrik Evaluasi (Dataset Final Tim DS)':<44} | {'Threshold (P33/P67)':<22} | {'K-Means (K=3, 4 Fitur)':<22}")
     print("-" * 94)
-    print(f"{'1. Stabilitas Antarblok M1-4 vs M5-8 (ARI)':<44} | {tm['stability']['ari_blocks']:<22} | {km['stability']['ari_blocks']:<22}")
+    print(f"{'1. Stabilitas Antarblok Okt vs Nov (ARI)':<44} | {tm['stability']['ari_blocks']:<22} | {km['stability']['ari_blocks']:<22}")
     print(f"{'   Produk Stabil Tidak Loncat Kelas (%)':<44} | {str(tm['stability']['stable_pct']) + '%':<22} | {str(km['stability']['stable_pct']) + '%':<22}")
-    print(f"{'2. Pemulihan Simulasi: Macro-F1':<44} | {tm['recovery']['macro_f1']:<22} | {km['recovery']['macro_f1']:<22}")
-    print(f"{'   Pemulihan Simulasi: Cohen Kappa':<44} | {tm['recovery']['cohen_kappa']:<22} | {km['recovery']['cohen_kappa']:<22}")
-    print(f"{'   Pemulihan Simulasi: Akurasi (%)':<44} | {str(tm['recovery']['accuracy_pct']) + '%':<22} | {str(km['recovery']['accuracy_pct']) + '%':<22}")
     sens_str = f"{sens['shift_minus_15_switched']} / {sens['shift_plus_15_switched']} produk pindah"
-    print(f"{'3. Sensitivitas Ambang Threshold (-15%/+15%)':<44} | {sens_str:<22} | {'N/A (non-threshold)':<22}")
-    print(f"{'4. Aksi: Deteksi Risiko Expired <=14h (%)':<44} | {str(tm['actionability']['expiry_flag_rate_pct']) + '%':<22} | {str(km['actionability']['expiry_flag_rate_pct']) + '%':<22}")
+    print(f"{'2. Sensitivitas Ambang Threshold (-15%/+15%)':<44} | {sens_str:<22} | {'N/A (non-threshold)':<22}")
+    print(f"{'3. Aksi: Deteksi Risiko Expired <=14h (%)':<44} | {str(tm['actionability']['expiry_flag_rate_pct']) + '%':<22} | {str(km['actionability']['expiry_flag_rate_pct']) + '%':<22}")
     print(f"{'   Aksi: Fast Moving Stok <=5 (Prioritas)':<44} | {tm['actionability']['fast_low_stock_priority']:<22} | {km['actionability']['fast_low_stock_priority']:<22}")
-    print(f"{'5. [Pendukung] Silhouette Score (↑)':<44} | {tm['silhouette_score']:<22} | {km['silhouette_score']:<22}")
+    print(f"{'4. [Pendukung] Silhouette Score (↑)':<44} | {tm['silhouette_score']:<22} | {km['silhouette_score']:<22}")
     print(f"{'   [Pendukung] Davies-Bouldin Index (↓)':<44} | {tm['davies_bouldin_index']:<22} | {km['davies_bouldin_index']:<22}")
+    if tm["ground_truth"] and km["ground_truth"]:
+        print(f"{'5. Ground Truth Toko: Macro-F1':<44} | {tm['ground_truth']['macro_f1']:<22} | {km['ground_truth']['macro_f1']:<22}")
+        print(f"{'   Ground Truth Toko: Cohen Kappa':<44} | {tm['ground_truth']['cohen_kappa']:<22} | {km['ground_truth']['cohen_kappa']:<22}")
+        print(f"{'   Ground Truth Toko: Akurasi (%)':<44} | {str(tm['ground_truth']['accuracy_pct']) + '%':<22} | {str(km['ground_truth']['accuracy_pct']) + '%':<22}")
     print("=" * 94)
-    print(f"Distribusi Threshold: {tm['distribution']}")
-    print(f"Distribusi K-Means  : {km['distribution']}")
-    print(f">> MODEL TERPILIH (INDIKATIF): {result['selected_model']}")
+    print(f"Kesepakatan Threshold vs K-Means: {agr['same_count']}/{result['jumlah_produk_uji']} ({agr['agreement_pct']}%) | Kappa={agr['cohen_kappa']} | ARI={agr['ari']}")
+    print(f"Catatan Operasional             : {result['stockout_count']} produk habis stok (stok=0) di akhir periode memengaruhi stabilitas Blok 2.")
+    print(f"Distribusi Threshold            : {tm['distribution']}")
+    print(f"Distribusi K-Means              : {km['distribution']}")
+    print(f">> MODEL TERPILIH (INDIKATIF)   : {result['selected_model']}")
     print("=" * 94)
 
 
