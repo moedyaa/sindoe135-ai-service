@@ -60,14 +60,23 @@ def _tidy_number(value: float) -> int | float:
     return int(rounded) if float(rounded).is_integer() else rounded
 
 
+def _resolve_csv_path(data_dir: str, *candidates: str) -> str:
+    """Mencari file CSV secara aman di OS case-sensitive (Linux) maupun Windows."""
+    for name in candidates:
+        path = os.path.join(data_dir, name)
+        if os.path.exists(path):
+            return path
+    return os.path.join(data_dir, candidates[0])
+
+
 def load_and_extract_features(
     data_dir: str,
     reference_date: str = "2026-11-24",
-    start_date: Optional[str] = "2026-09-30",
+    start_date: Optional[str] = "2026-10-01",
     period_days: int = DEFAULT_PERIOD_DAYS,
 ) -> List[Dict]:
     """
-    Membaca 4 file CSV skema DS (Produk, Penjualan, Barang_masuk, Penyesuaian_stok)
+    Membaca 4 file CSV skema DS (produk, penjualan, barang_masuk, penyesuaian_stok)
     pada rentang [start_date, reference_date], melacak sisa stok per batch (FEFO),
     serta mengekstrak 4 fitur multi-dimensi dan hari observasi per produk.
     """
@@ -81,7 +90,8 @@ def load_and_extract_features(
     num_weeks_window = max(1, math.ceil(window_days / 7))
 
     produk_map: Dict[str, Dict] = {}
-    with open(os.path.join(data_dir, "Produk.csv"), "r", encoding="utf-8-sig") as f:
+    produk_path = _resolve_csv_path(data_dir, "produk.csv", "Produk.csv")
+    with open(produk_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             pid = row["id_produk"].strip()
             produk_map[pid] = {
@@ -101,8 +111,9 @@ def load_and_extract_features(
                 "batches": {},
             }
 
-    # Baca Barang_masuk.csv (hingga reference_date)
-    with open(os.path.join(data_dir, "Barang_masuk.csv"), "r", encoding="utf-8-sig") as f:
+    # Baca barang_masuk.csv (hingga reference_date)
+    bm_path = _resolve_csv_path(data_dir, "barang_masuk.csv", "Barang_masuk.csv")
+    with open(bm_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             pid = row["id_produk"].strip()
             if pid not in produk_map:
@@ -123,8 +134,9 @@ def load_and_extract_features(
                 "tanggal_kedaluwarsa": exp_str,
             }
 
-    # Baca Penjualan.csv
-    with open(os.path.join(data_dir, "Penjualan.csv"), "r", encoding="utf-8-sig") as f:
+    # Baca penjualan.csv
+    pj_path = _resolve_csv_path(data_dir, "penjualan.csv", "Penjualan.csv")
+    with open(pj_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             pid = row["id_produk"].strip()
             if pid not in produk_map:
@@ -147,8 +159,8 @@ def load_and_extract_features(
                     wk_idx = min((sale_dt - start_dt).days // 7, num_weeks_window - 1)
                     produk_map[pid]["weekly_buckets"][wk_idx] += qty_sold
 
-    # Baca Penyesuaian_stok.csv
-    ps_path = os.path.join(data_dir, "Penyesuaian_stok.csv")
+    # Baca penyesuaian_stok.csv
+    ps_path = _resolve_csv_path(data_dir, "penyesuaian_stok.csv", "Penyesuaian_stok.csv")
     if os.path.exists(ps_path):
         with open(ps_path, "r", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):

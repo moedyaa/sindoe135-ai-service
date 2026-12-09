@@ -1,5 +1,0 @@
-id_pergerakan_stok,tanggal,id_produk,id_barang_masuk,jenis_pergerakan,jumlah,satuan_stok,keterangan
-PS001,2026-11-20 14:00:00,P001,BM001,Kedaluwarsa,1,Pack,Melewati tanggal kedaluwarsa
-PS002,2026-11-20 14:00:00,P008,BM015,Produk Cacat,2,Pack,Kondisi produk tidak layak jual
-PS003,2026-11-20 14:00:00,P015,BM029,Kedaluwarsa,1,Pack,Melewati tanggal kedaluwarsa
-PS004,2026-11-20 14:00:00,P022,BM043,Barang Rusak,1,Pack,Kemasan bocor
