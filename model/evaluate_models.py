@@ -15,6 +15,8 @@ sesuai masukan Advisor (Bagian 2.2b):
    menghitung Accuracy, Macro-F1, Cohen's Kappa, dan ARI terhadap label asli toko.
 """
 
+import argparse
+import csv
 import math
 import os
 import sys
@@ -214,7 +216,7 @@ def evaluate_and_compare(
 
     valid_stab_idx = [
         i for i in range(len(feat_b1))
-        if feat_b1[i]["observation_days"] >= 7 and feat_b2[i]["observation_days"] >= 7
+        if feat_b1[i]["in_stock_days"] >= 7 and feat_b2[i]["in_stock_days"] >= 7
     ]
     b1_t_v = [b1_t[i] for i in valid_stab_idx]
     b2_t_v = [b2_t[i] for i in valid_stab_idx]
@@ -222,12 +224,15 @@ def evaluate_and_compare(
     b2_k_v = [b2_k[i] for i in valid_stab_idx]
 
     stockout_count = sum(1 for x in features_full if x["stok_akhir"] == 0)
+    stockout_ever_count = sum(1 for x in features_full if x["stockout_days"] > 0)
     stab_thresh = {
+        "evaluated_count": len(valid_stab_idx),
         "ari_blocks": compute_adjusted_rand_index(b1_t_v, b2_t_v),
         "stable_pct": round(sum(1 for a, b in zip(b1_t_v, b2_t_v) if a == b) / max(len(valid_stab_idx), 1) * 100, 2),
         "switched_count": sum(1 for a, b in zip(b1_t_v, b2_t_v) if a != b),
     }
     stab_kmeans = {
+        "evaluated_count": len(valid_stab_idx),
         "ari_blocks": compute_adjusted_rand_index(b1_k_v, b2_k_v),
         "stable_pct": round(sum(1 for a, b in zip(b1_k_v, b2_k_v) if a == b) / max(len(valid_stab_idx), 1) * 100, 2),
         "switched_count": sum(1 for a, b in zip(b1_k_v, b2_k_v) if a != b),
@@ -283,6 +288,7 @@ def evaluate_and_compare(
         "periode_hari": 55,
         "rentang_tanggal": "2026-10-01 s.d. 2026-11-24",
         "stockout_count": stockout_count,
+        "stockout_ever_count": stockout_ever_count,
         "threshold_cutoffs": {"p33": thresh_clf.p_low_, "p67": thresh_clf.p_high_},
         "threshold_sensitivity": {
             "shift_minus_15_switched": switched_minus,
@@ -350,14 +356,72 @@ def print_report(result: Dict) -> None:
         print(f"{'   Ground Truth Toko: Akurasi (%)':<44} | {str(tm['ground_truth']['accuracy_pct']) + '%':<22} | {str(km['ground_truth']['accuracy_pct']) + '%':<22}")
     print("=" * 94)
     print(f"Kesepakatan Threshold vs K-Means: {agr['same_count']}/{result['jumlah_produk_uji']} ({agr['agreement_pct']}%) | Kappa={agr['cohen_kappa']} | ARI={agr['ari']}")
-    print(f"Catatan Operasional             : {result['stockout_count']} produk habis stok (stok=0) di akhir periode memengaruhi stabilitas Blok 2.")
+    print(
+        f"Penanganan Stock-out            : {result['stockout_ever_count']} produk pernah stock-out ({result['stockout_count']} bersisa 0); "
+        f"stabilitas dievaluasi pada {tm['stability']['evaluated_count']} produk berstok >=7h di kedua blok."
+    )
     print(f"Distribusi Threshold            : {tm['distribution']}")
     print(f"Distribusi K-Means              : {km['distribution']}")
     print(f">> MODEL TERPILIH (INDIKATIF)   : {result['selected_model']}")
     print("=" * 94)
 
 
+_LABEL_ALIASES = {
+    "fast": "Fast Moving",
+    "fast moving": "Fast Moving",
+    "cepat": "Fast Moving",
+    "medium": "Medium Moving",
+    "medium moving": "Medium Moving",
+    "sedang": "Medium Moving",
+    "slow": "Slow Moving",
+    "slow moving": "Slow Moving",
+    "lambat": "Slow Moving",
+    "tidak bergerak": "Tidak bergerak",
+    "non-moving": "Tidak bergerak",
+    "non moving": "Tidak bergerak",
+    "data belum cukup": "Data belum cukup",
+}
+
+
+def load_ground_truth_csv(csv_path: str) -> Dict[str, str]:
+    """
+    Membaca lembar validasi owner (mis. docs/lembar_validasi_owner.csv) yang memiliki
+    kolom `id_produk` dan `label_owner`, lalu menormalkan label ke format standar.
+    Baris dengan `label_owner` kosong otomatis dilewati.
+    """
+    gt: Dict[str, str] = {}
+    with open(csv_path, "r", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            pid = (row.get("id_produk") or "").strip()
+            raw_lbl = (row.get("label_owner") or "").strip().lower()
+            if not pid or not raw_lbl:
+                continue
+            normalized = _LABEL_ALIASES.get(raw_lbl)
+            if not normalized:
+                raise ValueError(
+                    f"Label owner tidak dikenal untuk {pid}: '{row.get('label_owner')}'. "
+                    "Gunakan: Fast Moving / Medium Moving / Slow Moving (atau Fast/Medium/Slow)."
+                )
+            gt[pid] = normalized
+    return gt
+
+
 if __name__ == "__main__":
-    data_folder = os.path.join(BASE_DIR, "data")
-    res = evaluate_and_compare(data_folder)
+    parser = argparse.ArgumentParser(
+        description="Evaluasi & perbandingan Threshold vs K-Means pada dataset final tim DS."
+    )
+    parser.add_argument(
+        "--data-dir",
+        default=os.path.join(BASE_DIR, "data"),
+        help="Folder berisi 4 CSV dataset DS (default: data/).",
+    )
+    parser.add_argument(
+        "--ground-truth",
+        default=None,
+        help="Opsional: path CSV lembar validasi owner (mis. docs/lembar_validasi_owner.csv).",
+    )
+    args = parser.parse_args()
+
+    gt_map = load_ground_truth_csv(args.ground_truth) if args.ground_truth else None
+    res = evaluate_and_compare(args.data_dir, ground_truth_map=gt_map)
     print_report(res)

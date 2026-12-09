@@ -166,6 +166,20 @@ def test_classify_validation_errors(client):
     ).status_code == 400
 
 
+def test_classify_with_55_final_ds_products_14d(client):
+    from model.classifier import build_daily_sales_payload_from_csv
+
+    data_dir = str(Path(__file__).resolve().parent.parent / "data")
+    products_55 = build_daily_sales_payload_from_csv(data_dir, reference_date="2026-11-24", window_days=14)
+    response = client.post("/classify", json={"products": products_55, "method": "kmeans"})
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["items"]) == 55
+    assert sum(body["counts"].values()) == 55
+    by_id = {i["id"]: i for i in body["items"]}
+    assert by_id["P018"]["category"] == "Tidak bergerak"
+
+
 # ------------------------------------------------------------------- API key
 def test_api_key_is_enforced_when_configured(client, monkeypatch, sample):
     monkeypatch.setenv("SERVICE_API_KEY", "rahasia")

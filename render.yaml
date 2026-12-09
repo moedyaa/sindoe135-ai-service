@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: sindoe135-ai-service
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: SERVICE_API_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: LLM_TIMEOUT_SECONDS
+        value: "20"
+      - key: SUMMARY_CACHE_TTL_SECONDS
+        value: "86400"
+      - key: RESTOCK_CRITICAL_DAYS
+        value: "3"
+      - key: RESTOCK_WARNING_DAYS
+        value: "7"
+      - key: RESTOCK_ORDER_COVER_DAYS
+        value: "7"
+      - key: RESTOCK_SAFETY_DAYS
+        value: "2"
