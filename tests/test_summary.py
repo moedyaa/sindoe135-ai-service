@@ -61,7 +61,7 @@ def test_template_for_mixed_items():
         "Perlu perhatian: 1 produk kritis dan 1 produk waspada. "
         "Prioritas pesan: Nugget Ayam (sisa sekitar 3 hari, pesan 24); "
         "Sosis Sapi (sisa sekitar 6 hari, pesan 15). "
-        "Waspadai kedaluwarsa: Bakso Sapi (40 unit berisiko)."
+        "Waspadai kedaluwarsa: Bakso Sapi (40 pack berisiko)."
     )
 
 

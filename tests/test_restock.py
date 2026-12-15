@@ -101,7 +101,7 @@ def test_expiry_risk_reduces_usable_stock_and_raises_order():
     assert item.at_risk_qty == 20
     assert item.expiry_risk is True
     assert item.recommended_order == 16
-    assert "20 unit" in item.note
+    assert "20 pack" in item.note
     assert "5 hari lagi" in item.note
 
 
