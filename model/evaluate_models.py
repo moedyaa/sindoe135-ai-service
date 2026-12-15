@@ -1,20 +1,3 @@
-"""
-Script Evaluasi & Perbandingan 2 Konfigurasi Model Klasifikasi (Threshold Persentil 3 Kelas vs K-Means K=3)
-Penanggung Jawab: Pramudya Tien Meylandri (AE - A26-CS220)
-
-Menerapkan evaluasi berlapis pada dataset final tim Data Science (55 produk, 1 Okt - 24 Nov 2026)
-sesuai masukan Advisor (Bagian 2.2b):
-1. Stabilitas Antarblok Waktu: membagi periode menjadi Blok 1 (1-27 Okt) vs Blok 2 (28 Okt-24 Nov)
-   dan mengukur ARI antarblok serta % produk stabil (disertai catatan dampak stock-out).
-2. Kesepakatan Antar-Model (Threshold vs K-Means): mengukur % kesamaan, Cohen's Kappa, dan ARI.
-3. Sensitivitas Ambang Threshold (+/- 15%): mengukur berapa produk berpindah kelas saat ambang digeser.
-4. Kesesuaian Tindakan (Actionability): memeriksa ketepatan pembeda tindakan operasional
-   (deteksi risiko kedaluwarsa pada Slow/Tidak bergerak & prioritas restock pada Fast stok menipis).
-5. Silhouette Score & Davies-Bouldin Index: dilaporkan sebagai pendukung geometri klaster.
-6. Validasi Ground Truth (Opsional): jika label validasi pemilik/pegawai toko tersedia (`ground_truth_map`),
-   menghitung Accuracy, Macro-F1, Cohen's Kappa, dan ARI terhadap label asli toko.
-"""
-
 import argparse
 import csv
 import math
@@ -45,7 +28,6 @@ def _comb2(n: int) -> int:
 
 
 def compute_adjusted_rand_index(labels_a: List[str], labels_b: List[str]) -> float:
-    """Menghitung Adjusted Rand Index (ARI) antara dua partisi label."""
     n = len(labels_a)
     if n < 2:
         return 1.0
@@ -143,12 +125,6 @@ def compute_davies_bouldin_index(points: List[List[float]], labels: List[str]) -
 
 
 def compute_actionability_metrics(features: List[Dict], labels: List[str]) -> Dict:
-    """
-    Mengukur kesesuaian tindakan operasional:
-    - expiry_risk_flagged: berapa produk dengan sisa umur simpan <= 14 hari (stok > 0)
-      yang tergolong Slow Moving / Tidak bergerak (harus ditahan restock / promosi).
-    - fast_low_stock_priority: produk Fast Moving dengan stok <= 5 pack (prioritas utama restock).
-    """
     near_expiry_total = 0
     near_expiry_flagged = 0
     fast_low_stock = 0
@@ -183,7 +159,6 @@ def evaluate_and_compare(
     data_dir: str,
     ground_truth_map: Optional[Dict[str, str]] = None,
 ) -> Dict:
-    # 1. Ekstraksi fitur jendela penuh dataset final DS (1 Okt - 24 Nov 2026 = 55 hari / ~8 minggu)
     features_full = load_and_extract_features(
         data_dir, reference_date="2026-11-24", start_date="2026-10-01"
     )
@@ -194,7 +169,6 @@ def evaluate_and_compare(
     kmeans_clf = KMeansClassifier(n_clusters=3, n_init=10, random_state=42)
     labels_kmeans, scaled_active, active_indices = kmeans_clf.fit_predict(features_full)
 
-    # 2. Validasi opsional terhadap label ground truth pemilik/pegawai UMKM (jika tersedia)
     gt_thresh = None
     gt_kmeans = None
     y_true: Optional[List[str]] = None
@@ -205,7 +179,6 @@ def evaluate_and_compare(
             gt_thresh = _evaluate_ground_truth(y_true, [labels_thresh[i] for i in paired_idx])
             gt_kmeans = _evaluate_ground_truth(y_true, [labels_kmeans[i] for i in paired_idx])
 
-    # 3. Stabilitas antarblok waktu: Blok 1 (1-27 Okt) vs Blok 2 (28 Okt-24 Nov)
     feat_b1 = load_and_extract_features(data_dir, reference_date="2026-10-27", start_date="2026-10-01")
     feat_b2 = load_and_extract_features(data_dir, reference_date="2026-11-24", start_date="2026-10-28")
 
@@ -238,7 +211,6 @@ def evaluate_and_compare(
         "switched_count": sum(1 for a, b in zip(b1_k_v, b2_k_v) if a != b),
     }
 
-    # 4. Kesepakatan antar-model (Threshold vs K-Means)
     same_tk = sum(1 for a, b in zip(labels_thresh, labels_kmeans) if a == b)
     cross_agreement = {
         "same_count": same_tk,
@@ -247,17 +219,14 @@ def evaluate_and_compare(
         "ari": compute_adjusted_rand_index(labels_thresh, labels_kmeans),
     }
 
-    # 5. Sensitivitas ambang Threshold (+/- 15%)
     labels_t_minus = ThresholdClassifier(shift_factor=0.85).fit_predict(features_full)
     labels_t_plus = ThresholdClassifier(shift_factor=1.15).fit_predict(features_full)
     switched_minus = sum(1 for a, b in zip(labels_thresh, labels_t_minus) if a != b)
     switched_plus = sum(1 for a, b in zip(labels_thresh, labels_t_plus) if a != b)
 
-    # 6. Kesesuaian tindakan operasional
     action_thresh = compute_actionability_metrics(features_full, labels_thresh)
     action_kmeans = compute_actionability_metrics(features_full, labels_kmeans)
 
-    # 7. Pendukung geometri klaster (hanya pada produk aktif yang masuk klastering)
     active_t_labels = [labels_thresh[i] for i in active_indices]
     active_k_labels = [labels_kmeans[i] for i in active_indices]
     sil_thresh = compute_silhouette_score(scaled_active, active_t_labels)
@@ -270,7 +239,6 @@ def evaluate_and_compare(
     balance_thresh = compute_class_balance(labels_thresh)
     balance_kmeans = compute_class_balance(labels_kmeans)
 
-    # Keputusan pemilihan model
     if gt_kmeans and gt_thresh:
         score_k = gt_kmeans["macro_f1"] + stab_kmeans["ari_blocks"]
         score_t = gt_thresh["macro_f1"] + stab_thresh["ari_blocks"]
@@ -385,7 +353,6 @@ def print_report(result: Dict) -> None:
 
 
 def compute_class_balance(labels: List[str]) -> Dict:
-    """Memeriksa keseimbangan jumlah produk pada 3 kelas utama (Fast/Medium/Slow)."""
     main_classes = ["Fast Moving", "Medium Moving", "Slow Moving"]
     counts = {cls: sum(1 for lbl in labels if lbl == cls) for cls in main_classes}
     total = sum(counts.values())
@@ -425,11 +392,6 @@ _LABEL_ALIASES = {
 
 
 def load_ground_truth_csv(csv_path: str) -> Dict[str, str]:
-    """
-    Membaca lembar validasi owner (mis. docs/lembar_validasi_owner.csv) yang memiliki
-    kolom `id_produk` dan `label_owner`, lalu menormalkan label ke format standar.
-    Baris dengan `label_owner` kosong otomatis dilewati.
-    """
     gt: Dict[str, str] = {}
     with open(csv_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):

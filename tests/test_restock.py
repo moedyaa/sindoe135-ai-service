@@ -1,5 +1,3 @@
-"""Tes logika restock. Angka yang diharapkan dihitung manual, bukan dari rumus yang sama."""
-
 from datetime import date
 
 import pytest
@@ -29,13 +27,12 @@ def run(cfg=None, **overrides):
     return evaluate_product(make(**overrides), TODAY, cfg or RestockConfig())
 
 
-# ----------------------------------------------------------------- data normal
 def test_normal_product():
     item = run(stock=12, daily_sales=[4] * 14)
     assert item.avg_daily_sales == 4
     assert item.days_left == 3
     assert item.status == "kritis"
-    assert item.recommended_order == 24  # 4 * (7 + 2) - 12
+    assert item.recommended_order == 24
     assert item.expiry_risk is False
     assert item.note is None
 
@@ -48,19 +45,18 @@ def test_stock_far_above_target_needs_no_order():
 
 
 def test_aman_product_below_weekly_target_still_gets_small_order():
-    item = run(stock=16, daily_sales=[2] * 14)  # 8 hari, target 18 unit
+    item = run(stock=16, daily_sales=[2] * 14)
     assert item.status == "aman"
     assert item.recommended_order == 2
 
 
-# ------------------------------------------------------------- batas status
 @pytest.mark.parametrize(
     ("stock", "days_left", "status"),
     [
         (0, 0, "kritis"),
-        (12, 3, "kritis"),  # tepat 3 hari
+        (12, 3, "kritis"),
         (12.4, 3.1, "waspada"),
-        (28, 7, "waspada"),  # tepat 7 hari
+        (28, 7, "waspada"),
         (28.4, 7.1, "aman"),
     ],
 )
@@ -70,7 +66,6 @@ def test_status_boundaries(stock, days_left, status):
     assert item.status == status
 
 
-# -------------------------------------------------------------- kasus tepi
 def test_zero_stock_with_sales_is_critical_and_orders_full_target():
     item = run(stock=0, daily_sales=[4] * 14)
     assert item.days_left == 0
@@ -94,20 +89,18 @@ def test_short_history_averages_over_days_given():
 
 
 def test_fractional_quantities_are_supported():
-    item = run(stock=2.5, daily_sales=[0.5] * 14)  # 5 hari, target 4.5
+    item = run(stock=2.5, daily_sales=[0.5] * 14)
     assert item.days_left == 5
     assert item.status == "waspada"
-    assert item.recommended_order == 2  # ceil(4.5 - 2.5) = 2
+    assert item.recommended_order == 2
 
 
-# ------------------------------------------------------------- kedaluwarsa
 def test_expiry_risk_reduces_usable_stock_and_raises_order():
-    # stok 40, jual 4/hari, kedaluwarsa 5 hari lagi -> hanya 20 yang sempat terjual
     item = run(stock=40, daily_sales=[4] * 14, expiry_date=date(2026, 11, 28))
     assert item.days_to_expiry == 5
     assert item.at_risk_qty == 20
     assert item.expiry_risk is True
-    assert item.recommended_order == 16  # 36 - (40 - 20)
+    assert item.recommended_order == 16
     assert "20 unit" in item.note
     assert "5 hari lagi" in item.note
 
@@ -119,8 +112,8 @@ def test_expiring_qty_limits_the_risk_to_that_batch():
         expiry_date=date(2026, 11, 28),
         expiring_qty=30,
     )
-    assert item.at_risk_qty == 10  # 30 - 4 * 5
-    assert item.recommended_order == 0  # 36 - 90 < 0
+    assert item.at_risk_qty == 10
+    assert item.recommended_order == 0
 
 
 def test_far_expiry_means_no_risk():
@@ -153,7 +146,6 @@ def test_expiry_with_no_sales_flags_all_expiring_stock():
     assert item.recommended_order == 0
 
 
-# ------------------------------------------------------------- pembulatan
 def test_ceil_and_floor_ignore_floating_point_noise():
     assert ceil_safe(3.0000000000000004) == 3
     assert ceil_safe(3.2) == 4
@@ -163,8 +155,6 @@ def test_ceil_and_floor_ignore_floating_point_noise():
 
 
 def test_float_noise_does_not_inflate_the_order():
-    # Rata-rata 0,6/hari x 10 hari = tepat 6 unit. Di komputer hasilnya 6.000000000000001,
-    # dan ceil biasa akan membulatkannya menjadi 7.
     cfg = RestockConfig(order_cover_days=10, safety_days=0)
     item = run(cfg=cfg, stock=0, daily_sales=[0.1, 1.1])
     assert item.recommended_order == 6
@@ -175,11 +165,9 @@ def test_tidy_numbers():
     assert tidy(3.456) == 3.46
 
 
-# ----------------------------------------------------------- konfigurasi
 def test_custom_rules_change_the_result():
     cfg = RestockConfig(critical_days=2, warning_days=5, order_cover_days=10, safety_days=0)
     assert run(cfg=cfg, stock=0, daily_sales=[3] * 14).recommended_order == 30
-    # 6 hari: waspada dengan aturan bawaan (<= 7), tetapi aman dengan aturan kustom (> 5).
     assert run(stock=18, daily_sales=[3] * 14).status == "waspada"
     assert run(cfg=cfg, stock=18, daily_sales=[3] * 14).status == "aman"
 
@@ -199,7 +187,7 @@ def test_rules_can_be_overridden_by_environment(monkeypatch):
     cfg = get_restock_config()
     assert cfg.critical_days == 2
     assert cfg.safety_days == 1.5
-    assert cfg.warning_days == 7  # tidak diubah
+    assert cfg.warning_days == 7
 
 
 def test_typo_in_environment_fails_with_clear_message(monkeypatch):
@@ -208,7 +196,6 @@ def test_typo_in_environment_fails_with_clear_message(monkeypatch):
         get_restock_config()
 
 
-# ------------------------------------------------------------ gabungan
 def test_compute_restock_sorts_by_urgency_and_counts():
     products = [
         make(id="a", name="Aman Jauh", stock=100, daily_sales=[1] * 14),

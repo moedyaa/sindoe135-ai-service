@@ -1,12 +1,3 @@
-"""Pemetaan error validasi Pydantic/FastAPI ke kode HTTP dan pesan berbahasa Indonesia.
-
-Aturan kontrak:
-  422 -> field wajib tidak dikirim
-  400 -> nilai atau format tidak valid (angka negatif, teks di kolom angka, tanggal salah, JSON rusak, dll.)
-  401 -> X-API-Key salah/tidak ada (hanya jika SERVICE_API_KEY diisi)
-  503 -> layanan AI tidak tersedia dan allow_fallback=false
-"""
-
 import hmac
 from typing import Any, Iterable, Mapping
 
@@ -51,7 +42,6 @@ def _message(error: Mapping[str, Any]) -> str:
         )
     if error_type in _MESSAGES:
         return _MESSAGES[error_type]
-    # Validator buatan sendiri: pydantic memberi awalan "Value error, ".
     message = str(error.get("msg", "input tidak valid"))
     return message.removeprefix("Value error, ")
 
@@ -68,7 +58,6 @@ def format_errors(errors: Iterable[Mapping[str, Any]]) -> list[dict[str, str]]:
 
 
 def status_for(errors: Iterable[Mapping[str, Any]]) -> int:
-    """422 hanya jika SEMUA masalahnya field yang tidak dikirim; selain itu 400."""
     types = [error.get("type") for error in errors]
     return 422 if types and all(t == "missing" for t in types) else 400
 
@@ -87,7 +76,6 @@ def simple_error_body(code: str, message: str, reason: str | None = None) -> dic
 
 
 def is_valid_api_key(provided: str | None, expected: str) -> bool:
-    """Bandingkan kunci tanpa bocor lewat waktu respons."""
     if not provided:
         return False
     return hmac.compare_digest(provided.encode(), expected.encode())

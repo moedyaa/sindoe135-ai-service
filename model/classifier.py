@@ -1,24 +1,3 @@
-"""
-Modul Preprocessing & Klasifikasi Produk (Fast / Medium / Slow Moving)
-Penanggung Jawab: Pramudya Tien Meylandri (AE - A26-CS220)
-
-Perbaikan sesuai masukan Advisor (Bagian 2.2):
-1. Tiga kelas utama: 'Fast Moving', 'Medium Moving', 'Slow Moving'.
-2. Dua status aturan khusus (dipisahkan sebelum klastering):
-   - 'Data belum cukup': produk baru dengan hari observasi < 7 hari.
-   - 'Tidak bergerak': produk tanpa penjualan (0) selama periode observasi yang masih memiliki stok > 0.
-3. Empat fitur multi-dimensi (standarisasi Z-Score sebelum K-Means):
-   - log_avg_weekly_sales : log1p(rata-rata penjualan mingguan) untuk meredam sebaran miring (Pareto)
-   - sales_day_ratio      : rasio hari yang ada penjualan terhadap hari observasi
-   - sales_cv             : koefisien variasi penjualan mingguan (std / mean)
-   - stock_to_sales_ratio : log1p(stok_akhir / max(rata_rata_mingguan, 0.1))
-4. Dua konfigurasi model yang adil dan reproducible:
-   - Konfigurasi 1 (ThresholdClassifier): persentil 3 kelas (P33 & P67) pada rata-rata mingguan.
-   - Konfigurasi 2 (KMeansClassifier): K=3 dengan random_state=42, n_init=10 (K-Means++),
-     dan pengurutan klaster berdasarkan pusat kecepatan jual.
-5. Penjelasan singkat (reason) per produk untuk ditampilkan pada dashboard pemilik.
-"""
-
 import csv
 import math
 import os
@@ -62,7 +41,6 @@ def _tidy_number(value: float) -> int | float:
 
 
 def _resolve_csv_path(data_dir: str, *candidates: str) -> str:
-    """Mencari file CSV secara aman di OS case-sensitive (Linux) maupun Windows."""
     for name in candidates:
         path = os.path.join(data_dir, name)
         if os.path.exists(path):
@@ -76,13 +54,6 @@ def load_and_extract_features(
     start_date: Optional[str] = "2026-10-01",
     period_days: int = DEFAULT_PERIOD_DAYS,
 ) -> List[Dict]:
-    """
-    Membaca 4 file CSV skema DS (produk, penjualan, barang_masuk, penyesuaian_stok)
-    pada rentang [start_date, reference_date], melacak sisa stok per batch (FEFO)
-    dan buku besar harian (menangani hari/minggu stock-out sesuai Advisor 2.2d agar
-    hari kehabisan stok tidak dihitung sebagai permintaan nol), serta mengekstrak
-    4 fitur multi-dimensi dan hari observasi per produk.
-    """
     ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
     start_dt = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
 
@@ -114,7 +85,6 @@ def load_and_extract_features(
                 "batches": {},
             }
 
-    # Baca barang_masuk.csv (hingga reference_date)
     bm_path = _resolve_csv_path(data_dir, "barang_masuk.csv", "Barang_masuk.csv")
     with open(bm_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
@@ -139,7 +109,6 @@ def load_and_extract_features(
                 "tanggal_kedaluwarsa": exp_str,
             }
 
-    # Baca penjualan.csv
     pj_path = _resolve_csv_path(data_dir, "penjualan.csv", "Penjualan.csv")
     with open(pj_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
@@ -158,7 +127,6 @@ def load_and_extract_features(
             if bm_id and bm_id in produk_map[pid]["batches"]:
                 produk_map[pid]["batches"][bm_id]["sisa_batch"] -= qty_sold
 
-    # Baca penyesuaian_stok.csv
     ps_path = _resolve_csv_path(data_dir, "penyesuaian_stok.csv", "Penyesuaian_stok.csv")
     if os.path.exists(ps_path):
         with open(ps_path, "r", encoding="utf-8-sig") as f:
@@ -181,7 +149,6 @@ def load_and_extract_features(
     for pid, p in sorted(produk_map.items()):
         stok_akhir = max(0, p["total_masuk"] - p["total_terjual_all"] - p["total_penyesuaian"])
 
-        # Rekonstruksi buku besar stok harian untuk memisahkan hari berstok vs hari stock-out
         if p["earliest_in_dt"] is not None:
             eff_start = max(start_dt, p["earliest_in_dt"]) if start_dt else p["earliest_in_dt"]
             observation_days = max(0, (ref_dt - eff_start).days + 1)
@@ -219,7 +186,6 @@ def load_and_extract_features(
                 running_stock = max(0, avail - q_out - q_adj)
                 cur += timedelta(days=1)
 
-            # Hitung laju mingguan ternormalisasi hanya pada minggu yang memiliki stok tersedia
             active_weekly_rates = [
                 (weekly_sold[w] / weekly_in_stock[w]) * 7.0
                 for w in range(num_weeks_window)
@@ -233,7 +199,6 @@ def load_and_extract_features(
             jumlah_hari_terjual = 0
             active_weekly_rates = []
 
-        # Gunakan hari berstok (in_stock_days) agar hari stock-out tidak dianggap permintaan nol
         eff_days = max(in_stock_days, 1)
         eff_weeks = max(eff_days / 7.0, 1.0 / 7.0)
         rata_rata_harian = round(total_terjual / eff_days, 4)
@@ -301,10 +266,6 @@ def build_daily_sales_payload_from_csv(
     reference_date: str = "2026-11-24",
     window_days: int = 14,
 ) -> List[Dict]:
-    """
-    Mengonversi 4 CSV dataset DS menjadi payload daftar produk berformat endpoint
-    POST /classify (id, name, stock, daily_sales sepanjang `window_days` hari terakhir).
-    """
     ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
     win_start_dt = ref_dt - timedelta(days=max(1, window_days) - 1)
 
@@ -337,11 +298,6 @@ def build_daily_sales_payload_from_csv(
 
 
 def _apply_special_rules(item: Dict) -> Optional[str]:
-    """
-    Aturan status khusus (bukan klaster) sesuai rekomendasi Advisor 2.2c:
-    1. 'Data belum cukup' jika hari observasi < MIN_OBSERVATION_DAYS (7 hari).
-    2. 'Tidak bergerak' jika total penjualan == 0 selama periode observasi dan stok > 0.
-    """
     obs_days = int(item.get("observation_days", DEFAULT_PERIOD_DAYS))
     total_sold = float(item.get("total_terjual", 0.0))
     stock = float(item.get("stok_akhir", 0.0))
@@ -354,9 +310,7 @@ def _apply_special_rules(item: Dict) -> Optional[str]:
 
 
 def _build_reasons(items: List[Dict], labels: List[str]) -> List[str]:
-    """Menyusun teks alasan sederhana per produk agar mudah dipahami pemilik di dashboard."""
     n = len(items)
-    # Hitung peringkat berdasarkan rata-rata mingguan (1 = tertinggi)
     indexed_rates = sorted(
         [(float(item.get("rata_rata_mingguan", 0.0)), idx) for idx, item in enumerate(items)],
         key=lambda x: x[0],
@@ -396,12 +350,6 @@ def _build_reasons(items: List[Dict], labels: List[str]) -> List[str]:
 
 
 class ThresholdClassifier:
-    """
-    Konfigurasi Model 1: Aturan Ambang Batas 3 Kelas Berbasis Persentil (P33 & P67)
-    pada rata-rata penjualan mingguan (selaras dengan analisistreshold.py tim DS).
-    Produk berstatus 'Data belum cukup' atau 'Tidak bergerak' dipisahkan lewat aturan khusus.
-    Mendukung shift_factor (mis. 0.85 atau 1.15) untuk uji sensitivitas ambang +/- 15%.
-    """
 
     def __init__(
         self,
@@ -444,13 +392,6 @@ class ThresholdClassifier:
 
 
 class KMeansClassifier:
-    """
-    Konfigurasi Model 2: K-Means Clustering (K=3) yang Reproducible.
-    - Fitur multi-dimensi: (log_avg_weekly_sales, sales_day_ratio, sales_cv, stock_to_sales_ratio)
-    - Standarisasi Z-Score sebelum clustering
-    - K-Means++ seeding dengan n_init=10 dan random_state=42 (memilih inersia SSE terkecil)
-    - Pengurutan klaster berdasarkan pusat kecepatan jual (log_avg_weekly_sales) -> Fast, Medium, Slow.
-    """
 
     def __init__(
         self,
@@ -536,12 +477,6 @@ class KMeansClassifier:
         return assignments, centroids, inertia
 
     def fit_predict(self, items: List[Dict]) -> Tuple[List[str], List[List[float]], List[int]]:
-        """
-        Mengembalikan:
-        - labels: label final semua item ('Fast Moving', 'Medium Moving', 'Slow Moving', 'Tidak bergerak', 'Data belum cukup')
-        - scaled_active: matriks fitur terstandarisasi untuk item aktif (dipakai hitung Silhouette/DBI)
-        - active_indices: indeks item aktif yang masuk ke klastering
-        """
         if not items:
             return [], [], []
 
@@ -557,7 +492,6 @@ class KMeansClassifier:
         ]
         scaled_active = self._standardize(raw_active)
 
-        # Jika produk aktif < K, gunakan fallback berbasis kecepatan jual
         k = min(self.n_clusters, len(active_indices))
         if k < 2:
             idx0 = active_indices[0]
@@ -580,8 +514,6 @@ class KMeansClassifier:
         self.centroids_ = best_centroids or []
         self.inertia_ = round(best_inertia, 4)
 
-        # Urutkan klaster berdasarkan pusat kecepatan jual (fitur 0: log_avg_weekly_sales,
-        # tie-break dengan fitur 1: sales_day_ratio) dari tertinggi ke terendah
         cluster_order = sorted(
             range(k),
             key=lambda c: (self.centroids_[c][0], self.centroids_[c][1] if len(self.centroids_[c]) > 1 else 0.0),
@@ -615,7 +547,6 @@ def classify_products_for_api(
     jumlah_minggu: float = DEFAULT_PERIOD_WEEKS,
     method: str = "kmeans",
 ) -> List[Dict]:
-    """Fungsi helper untuk payload rekap produk."""
     if not produk_list:
         return []
 
@@ -676,13 +607,6 @@ def classify_daily_sales_products(
     products: List[Dict],
     method: str = "kmeans",
 ) -> Dict:
-    """
-    Adapter murni (tanpa dependensi FastAPI/Pydantic) untuk endpoint POST /classify.
-    Menerima daftar produk berformat sama dengan /recommend-restock:
-      {"id": ..., "name": ..., "stock": ..., "daily_sales": [4, 4, ...]}
-    Mengembalikan klasifikasi 3 kelas (Fast/Medium/Slow) + 2 status khusus
-    ('Tidak bergerak' & 'Data belum cukup') beserta alasan singkat untuk dashboard.
-    """
     if not products:
         return {
             "method": method.lower(),
@@ -707,7 +631,6 @@ def classify_daily_sales_products(
         active_days = sum(1 for x in sales if x > 0)
         sales_day_ratio = (active_days / num_days) if num_days > 0 else 0.0
 
-        # Hitung CV harian/mingguan dari deret daily_sales
         sales_cv = _compute_cv(sales) if num_days > 0 else 0.0
         turnover = total_sold / max(stock, 1.0)
 

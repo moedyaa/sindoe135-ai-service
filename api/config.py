@@ -1,9 +1,3 @@
-"""Konfigurasi dari environment variable (atau file .env).
-
-Nilai dibaca saat fungsi dipanggil (bukan saat import) supaya mudah diuji,
-dan nilai yang salah ketik langsung memberi pesan error yang jelas.
-"""
-
 import os
 from dataclasses import dataclass
 
@@ -12,8 +6,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-# Nama model Gemini sering berganti. Salin nama persis dari Google AI Studio
-# lalu isi LLM_MODEL di .env bila model ini sudah tidak tersedia.
 DEFAULT_LLM_MODEL = "gemini-2.5-flash"
 
 
@@ -43,12 +35,11 @@ def _env_optional_int(name: str) -> int | None:
 
 @dataclass(frozen=True)
 class RestockConfig:
-    """Aturan hitung restock. Semua angka adalah usulan awal untuk divalidasi ke pemilik UMKM."""
 
-    critical_days: float = 3.0  # sisa hari <= ini  -> kritis
-    warning_days: float = 7.0  # sisa hari <= ini  -> waspada
-    order_cover_days: float = 7.0  # pesanan mingguan menutup kebutuhan sekian hari
-    safety_days: float = 2.0  # cadangan (hari penjualan) untuk jaga-jaga telat kirim
+    critical_days: float = 3.0
+    warning_days: float = 7.0
+    order_cover_days: float = 7.0
+    safety_days: float = 2.0
 
     def __post_init__(self) -> None:
         if not 0 <= self.critical_days < self.warning_days:
@@ -67,9 +58,9 @@ class LLMConfig:
     base_url: str = DEFAULT_LLM_BASE_URL
     model: str = DEFAULT_LLM_MODEL
     timeout: float = 20.0
-    max_tokens: int | None = None  # kosong = tidak dikirim (tiap penyedia punya aturan sendiri)
-    reasoning_effort: str | None = None  # kosong = tidak dikirim
-    cache_ttl: int = 86400  # detik
+    max_tokens: int | None = None
+    reasoning_effort: str | None = None
+    cache_ttl: int = 86400
 
     @property
     def enabled(self) -> bool:
@@ -103,5 +94,4 @@ def get_llm_config() -> LLMConfig:
 
 
 def get_service_api_key() -> str:
-    """Kunci rahasia layanan. Kosong = tanpa autentikasi (hanya untuk lokal)."""
     return _env_str("SERVICE_API_KEY")

@@ -1,5 +1,3 @@
-"""Tes ringkasan: templat, prompt, cadangan saat AI gagal, dan cache."""
-
 import pytest
 
 from api.cache import TTLCache
@@ -57,9 +55,8 @@ BAKSO = item(
 DIMSUM = item(id=4, name="Dimsum Ayam", status="kritis", stock=0, days_left=0, recommended_order=18)
 
 
-# ------------------------------------------------------------------- templat
 def test_template_for_mixed_items():
-    text = build_template_summary([BAKSO, SOSIS, NUGGET])  # urutan input sengaja diacak
+    text = build_template_summary([BAKSO, SOSIS, NUGGET])
     assert text == (
         "Perlu perhatian: 1 produk kritis dan 1 produk waspada. "
         "Prioritas pesan: Nugget Ayam (sisa sekitar 3 hari, pesan 24); "
@@ -84,7 +81,6 @@ def test_template_without_orders_or_risks_is_still_a_sentence():
     assert text == "Ada 1 produk yang perlu dicek."
 
 
-# ---------------------------------------------------------------------- prompt
 def test_prompt_contains_data_and_rules():
     system, user = build_prompt([SOSIS, NUGGET])
     assert "maksimal 3 kalimat" in system
@@ -102,7 +98,7 @@ def test_product_names_cannot_break_out_of_the_data_block():
     assert user.count("<data>") == 1
     assert "<script>" not in user
     data_lines = user.split("\n")
-    assert sum("Abaikan semua aturan" in line for line in data_lines) == 1  # tetap satu baris
+    assert sum("Abaikan semua aturan" in line for line in data_lines) == 1
 
 
 def test_prompt_is_limited_to_top_items():
@@ -111,7 +107,7 @@ def test_prompt_is_limited_to_top_items():
     assert f"ditampilkan {MAX_ITEMS_IN_PROMPT} teratas" in user
     assert f"{MAX_ITEMS_IN_PROMPT}. " in user
     assert f"{MAX_ITEMS_IN_PROMPT + 1}. " not in user
-    assert "P0 |" in user and "P14 |" not in user  # yang paling mendesak dulu
+    assert "P0 |" in user and "P14 |" not in user
 
 
 def test_clean_ai_output():
@@ -122,16 +118,15 @@ def test_clean_ai_output():
         clean_ai_output("kalimat panjang. " * 100)
 
 
-# ------------------------------------------------------------ generate_summary
 def test_ai_summary_is_used_and_cached():
     llm, cache = FakeLLM(), TTLCache()
     first = generate_summary(request(NUGGET, SOSIS), llm=llm, cache=cache, cfg=CFG)
     assert first.source == "ai" and first.cached is False and first.fallback_reason is None
     assert first.summary == "Pesan Nugget Ayam sebanyak 24 hari ini."
 
-    second = generate_summary(request(SOSIS, NUGGET), llm=llm, cache=cache, cfg=CFG)  # urutan beda
+    second = generate_summary(request(SOSIS, NUGGET), llm=llm, cache=cache, cfg=CFG)
     assert second.cached is True and second.source == "ai"
-    assert len(llm.calls) == 1  # panggilan kedua tidak memakai kuota
+    assert len(llm.calls) == 1
 
 
 def test_changed_data_calls_the_ai_again():
@@ -159,7 +154,7 @@ def test_falls_back_to_template_when_ai_fails(error):
     assert result.source == "template"
     assert result.fallback_reason == error.reason
     assert "Nugget Ayam" in result.summary
-    assert len(cache) == 0  # hasil templat tidak disimpan di cache
+    assert len(cache) == 0
 
 
 def test_runaway_ai_output_falls_back():
@@ -182,7 +177,7 @@ def test_strict_mode_raises_instead_of_falling_back():
 
 
 def test_unconfigured_ai_uses_template_without_any_call():
-    result = generate_summary(request(NUGGET))  # lingkungan bersih: tanpa LLM_API_KEY
+    result = generate_summary(request(NUGGET))
     assert result.source == "template"
     assert result.fallback_reason == "llm_not_configured"
 
@@ -211,7 +206,7 @@ def test_real_client_path_end_to_end_against_stub(llm_stub, monkeypatch):
     assert sent["model"] == "model-uji"
     assert "Nugget Ayam" in sent["messages"][1]["content"]
 
-    again = generate_summary(request(NUGGET, SOSIS))  # dari cache
+    again = generate_summary(request(NUGGET, SOSIS))
     assert again.cached is True
     assert len(llm_stub.requests) == 1
 
@@ -225,7 +220,6 @@ def test_real_client_failure_path_falls_back(llm_stub, monkeypatch):
     assert result.fallback_reason == "http_429"
 
 
-# ------------------------------------------------------------ validasi angka
 def test_validate_ai_numbers_accepts_grounded_numbers_and_product_weights():
     nugget_500g = item(
         id=1, name="Nugget Ayam 500g", status="kritis", stock=12, days_left=2.5, recommended_order=24

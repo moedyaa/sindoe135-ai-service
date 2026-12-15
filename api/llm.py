@@ -1,10 +1,3 @@
-"""Klien API generatif berformat OpenAI (POST {base_url}/chat/completions).
-
-Format ini dipakai Gemini (endpoint kompatibel OpenAI), OpenAI/ChatGPT, OpenRouter, Novita,
-dan banyak penyedia model open-weight seperti Hermes. Pindah penyedia cukup mengganti
-LLM_BASE_URL, LLM_MODEL, dan LLM_API_KEY di .env tanpa mengubah kode.
-"""
-
 import logging
 
 import requests
@@ -15,7 +8,6 @@ logger = logging.getLogger("ai-service.llm")
 
 
 class LLMError(Exception):
-    """Pemanggilan AI gagal. `reason` singkat dan aman ditampilkan (tanpa kunci/isi prompt)."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -36,7 +28,6 @@ class LLMClient:
                 {"role": "user", "content": user},
             ],
         }
-        # Parameter opsional hanya dikirim jika diisi, karena tiap penyedia punya aturan sendiri.
         if cfg.max_tokens is not None:
             payload["max_tokens"] = cfg.max_tokens
         if cfg.reasoning_effort:

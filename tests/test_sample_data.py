@@ -1,5 +1,3 @@
-"""Memastikan data contoh valid dan hasilnya sesuai hitungan manual."""
-
 import json
 from pathlib import Path
 
@@ -14,14 +12,14 @@ def test_sample_file_gives_the_expected_report():
     result = compute_restock(request.products, request.as_of_date)
 
     assert [i.name for i in result.items] == [
-        "Dimsum Ayam",  # kritis, stok habis
-        "Nugget Ayam 500g",  # kritis, 3 hari
-        "Sosis Sapi 1kg",  # waspada, 6 hari
-        "Otak-otak Ikan",  # aman, 8 hari
-        "Bakso Sapi 500g",  # aman, 20 hari (input lebih awal dari Cireng)
-        "Cireng Isi",  # aman, 20 hari
-        "Siomay Udang",  # aman, 25 hari
-        "Kentang Goreng 1kg",  # tanpa penjualan
+        "Dimsum Ayam",
+        "Nugget Ayam 500g",
+        "Sosis Sapi 1kg",
+        "Otak-otak Ikan",
+        "Bakso Sapi 500g",
+        "Cireng Isi",
+        "Siomay Udang",
+        "Kentang Goreng 1kg",
     ]
     by_name = {i.name: i for i in result.items}
     assert result.counts.model_dump() == {"kritis": 2, "waspada": 1, "aman": 5}
@@ -35,8 +33,8 @@ def test_sample_file_gives_the_expected_report():
 
     bakso = by_name["Bakso Sapi 500g"]
     assert (bakso.days_to_expiry, bakso.at_risk_qty, bakso.expiry_risk) == (10, 40, True)
-    assert bakso.recommended_order == 0  # 36 - (80 - 40) < 0
+    assert bakso.recommended_order == 0
 
     cireng = by_name["Cireng Isi"]
-    assert (cireng.days_to_expiry, cireng.at_risk_qty) == (5, 10)  # 25 - 3 * 5
-    assert cireng.recommended_order == 0  # 27 - (60 - 10) < 0
+    assert (cireng.days_to_expiry, cireng.at_risk_qty) == (5, 10)
+    assert cireng.recommended_order == 0

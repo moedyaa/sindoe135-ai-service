@@ -1,9 +1,3 @@
-"""Cache memori sederhana dengan masa berlaku, supaya kuota API generatif tidak cepat habis.
-
-Cache ini hilang saat server restart atau ada banyak worker. Untuk hasil mingguan yang
-benar-benar tahan lama, simpan juga ringkasannya di database backend.
-"""
-
 import threading
 import time
 from collections import OrderedDict

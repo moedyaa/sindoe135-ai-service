@@ -1,8 +1,3 @@
-"""Tes HTTP end-to-end lewat FastAPI TestClient.
-
-Butuh `fastapi` dan `httpx` (pip install -r requirements-dev.txt). Tanpa keduanya, file ini dilewati.
-"""
-
 import json
 from pathlib import Path
 
@@ -11,9 +6,9 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from api.main import app  # noqa: E402
+from api.main import app
 
 SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_products.json"
 
@@ -34,7 +29,6 @@ def item(**overrides):
     return data
 
 
-# --------------------------------------------------------------------- umum
 def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
@@ -48,7 +42,6 @@ def test_openapi_docs_are_available(client):
     assert "/recommend-restock" in paths and "/summary" in paths and "/classify" in paths
 
 
-# ------------------------------------------------------------ /recommend-restock
 def test_recommend_restock_with_sample_data(client, sample):
     response = client.post("/recommend-restock", json=sample)
     assert response.status_code == 200
@@ -92,7 +85,6 @@ def test_broken_json_returns_400(client):
     assert response.json()["error"]["code"] == "INPUT_TIDAK_VALID"
 
 
-# ------------------------------------------------------------------ /summary
 def test_summary_uses_template_when_ai_is_not_configured(client):
     response = client.post("/summary", json={"items": [item()]})
     assert response.status_code == 200
@@ -130,7 +122,6 @@ def test_summary_validation_errors(client):
     assert client.post("/summary", json={"items": [item(status="genting")]}).status_code == 400
 
 
-# ------------------------------------------------------------------ /classify
 def test_classify_with_sample_data_default_kmeans(client, sample):
     response = client.post("/classify", json={"products": sample["products"]})
     assert response.status_code == 200
@@ -180,11 +171,10 @@ def test_classify_with_55_final_ds_products_14d(client):
     assert by_id["P018"]["category"] == "Tidak bergerak"
 
 
-# ------------------------------------------------------------------- API key
 def test_api_key_is_enforced_when_configured(client, monkeypatch, sample):
     monkeypatch.setenv("SERVICE_API_KEY", "rahasia")
 
-    assert client.get("/health").status_code == 200  # health tetap terbuka
+    assert client.get("/health").status_code == 200
     denied = client.post("/recommend-restock", json=sample)
     assert denied.status_code == 401
     assert denied.json()["error"]["code"] == "TIDAK_DIIZINKAN"

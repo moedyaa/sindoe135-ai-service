@@ -1,5 +1,3 @@
-"""Tes validasi input dan pemetaan error ke kode HTTP (tanpa FastAPI)."""
-
 import pytest
 from pydantic import ValidationError
 
@@ -108,7 +106,6 @@ def test_too_many_products_is_400():
     assert "maksimal 500 item" in details[0]["message"]
 
 
-# ------------------------------------------------------------ bentuk error FastAPI
 def test_fastapi_style_errors_drop_the_body_prefix():
     fastapi_errors = [
         {"type": "missing", "loc": ("body", "products", 0, "stock"), "msg": "Field required"}
@@ -152,7 +149,6 @@ def test_api_key_check(provided, expected, ok):
     assert errors.is_valid_api_key(provided, expected) is ok
 
 
-# ------------------------------------------------------------------ /summary
 def test_summary_request_accepts_recommend_restock_items_as_is():
     request = SummaryRequest.model_validate(
         {
@@ -161,7 +157,7 @@ def test_summary_request_accepts_recommend_restock_items_as_is():
                     "id": 1,
                     "name": "Nugget",
                     "stock": 12,
-                    "avg_daily_sales": 4,  # field tambahan diabaikan
+                    "avg_daily_sales": 4,
                     "days_left": 3,
                     "status": "kritis",
                     "recommended_order": 24,

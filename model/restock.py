@@ -1,19 +1,3 @@
-"""Logika rekomendasi restock. Fungsi murni tanpa FastAPI, jadi mudah diuji.
-
-Rumus (semua angka bisa diubah lewat .env, lihat config.py):
-
-    rata2_harian = jumlah penjualan / banyak hari yang dikirim (maks. 14)
-    sisa_hari    = stok / rata2_harian               (tanpa penjualan -> tidak dihitung)
-    status       = kritis (<= 3 hari) | waspada (<= 7 hari) | aman
-
-    Risiko kedaluwarsa (barang yang memakai tanggal terdekat dianggap dijual
-    habis lebih dulu, dan harus terjual SEBELUM hari kedaluwarsa):
-        berisiko = max(0, barang_kedaluwarsa - rata2_harian * hari_menuju_ED)
-    Stok yang bisa dipakai = stok - berisiko
-
-    pesan = max(0, ceil(rata2_harian * (7 + 2) - stok_yang_bisa_dipakai))
-"""
-
 import math
 from datetime import date, datetime, timedelta, timezone
 from typing import Sequence
@@ -37,13 +21,11 @@ def today_wib() -> date:
 
 
 def tidy(value: float) -> int | float:
-    """12.0 -> 12, 3.456 -> 3.46 (biar JSON rapi)."""
     rounded = round(value, 2)
     return int(rounded) if float(rounded).is_integer() else rounded
 
 
 def ceil_safe(value: float) -> int:
-    """ceil yang kebal galat floating point (3.0000000000000004 -> 3)."""
     return math.ceil(round(value, 6))
 
 
@@ -58,7 +40,7 @@ def average_daily_sales(daily_sales: Sequence[float]) -> float:
 
 
 def classify(days_left: float | None, cfg: RestockConfig) -> Status:
-    if days_left is None:  # tidak ada penjualan -> stok tidak sedang menipis
+    if days_left is None:
         return "aman"
     if days_left <= cfg.critical_days:
         return "kritis"
@@ -129,7 +111,6 @@ def compute_restock(
     today = as_of_date or today_wib()
 
     items = [evaluate_product(p, today, cfg) for p in products]
-    # sorted() stabil: produk dengan prioritas sama tetap berurutan seperti input.
     items.sort(
         key=lambda i: (_SEVERITY[i.status], math.inf if i.days_left is None else i.days_left)
     )

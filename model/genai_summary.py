@@ -1,11 +1,3 @@
-"""Ringkasan saran restock: API generatif dulu, kalau gagal pakai templat teks.
-
-Aturan keamanan prompt:
-  * model hanya boleh memakai angka dan nama produk yang diberikan,
-  * keluaran dibatasi (maks. 3 kalimat, bahasa Indonesia sederhana),
-  * nama produk dibersihkan dan ditandai sebagai DATA, bukan perintah (anti prompt injection).
-"""
-
 import hashlib
 import json
 import logging
@@ -63,16 +55,12 @@ class ChatClient(Protocol):
 
 
 class AIUnavailableError(Exception):
-    """AI gagal dan pemanggil meminta allow_fallback=false."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
 
 
-# --------------------------------------------------------------------------- #
-# Pengurutan & format angka
-# --------------------------------------------------------------------------- #
 def prioritize(items: Sequence[SummaryItem]) -> list[SummaryItem]:
     return sorted(
         items,
@@ -111,9 +99,6 @@ def _clean_name(name: str) -> str:
     return cleaned or "(tanpa nama)"
 
 
-# --------------------------------------------------------------------------- #
-# Templat cadangan (tanpa AI)
-# --------------------------------------------------------------------------- #
 def build_template_summary(items: Sequence[SummaryItem]) -> str:
     if not items:
         return EMPTY_SUMMARY
@@ -153,9 +138,6 @@ def build_template_summary(items: Sequence[SummaryItem]) -> str:
     return " ".join(sentences)
 
 
-# --------------------------------------------------------------------------- #
-# Prompt & pembersihan keluaran AI
-# --------------------------------------------------------------------------- #
 def build_prompt(items: Sequence[SummaryItem]) -> tuple[str, str]:
     ordered = prioritize(items)
     shown = ordered[:MAX_ITEMS_IN_PROMPT]
@@ -223,7 +205,6 @@ def _allowed_numbers(items: Sequence[SummaryItem]) -> set[float]:
 
 
 def validate_ai_numbers(text: str, items: Sequence[SummaryItem]) -> str:
-    """Tolak keluaran AI jika mengandung angka yang tidak berasal dari data input."""
     found = _extract_numbers(text)
     if not found:
         return text
@@ -239,9 +220,6 @@ def _cache_key(items: Sequence[SummaryItem], model: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-# --------------------------------------------------------------------------- #
-# Fungsi utama
-# --------------------------------------------------------------------------- #
 def _fallback(items: Sequence[SummaryItem], reason: str, allow_fallback: bool) -> SummaryResponse:
     if not allow_fallback:
         raise AIUnavailableError(reason)

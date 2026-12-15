@@ -1,5 +1,3 @@
-"""Skema request/response (Pydantic v2). Ini sekaligus menjadi kontrak API untuk tim Full-stack."""
-
 from datetime import date
 from typing import Annotated, Literal
 
@@ -23,21 +21,14 @@ Quantity = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Number = int | float
 
 
-# --------------------------------------------------------------------------- #
-# /recommend-restock
-# --------------------------------------------------------------------------- #
 class ProductIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     id: ProductId
     name: str = Field(min_length=1, max_length=120)
     stock: Quantity
-    # Penjualan harian terbaru. Kirim 14 angka; hari tanpa penjualan diisi 0.
-    # Kalau kurang dari 14, rata-rata dihitung dari jumlah hari yang dikirim.
     daily_sales: list[Quantity] = Field(default_factory=list, max_length=MAX_SALES_DAYS)
-    # Tanggal kedaluwarsa terdekat (format YYYY-MM-DD), kalau ada.
     expiry_date: date | None = None
-    # Jumlah barang yang memakai tanggal kedaluwarsa itu. Kosong = dianggap seluruh stok.
     expiring_qty: Quantity | None = None
 
     @model_validator(mode="after")
@@ -52,7 +43,6 @@ class ProductIn(BaseModel):
 
 class RestockRequest(BaseModel):
     products: list[ProductIn] = Field(min_length=1, max_length=MAX_PRODUCTS)
-    # Opsional, untuk simulasi/pengujian. Kosong = hari ini (WIB).
     as_of_date: date | None = None
 
     @field_validator("products")
@@ -75,11 +65,11 @@ class RestockItem(BaseModel):
     name: str
     stock: Number
     avg_daily_sales: Number
-    days_left: Number | None  # null = tidak ada penjualan, sisa hari tidak bisa dihitung
+    days_left: Number | None
     status: Status
     recommended_order: int
-    days_to_expiry: int | None  # negatif = sudah lewat
-    at_risk_qty: int  # perkiraan jumlah yang tidak terjual sebelum kedaluwarsa
+    days_to_expiry: int | None
+    at_risk_qty: int
     expiry_risk: bool
     note: str | None = None
 
@@ -101,14 +91,10 @@ class RestockResponse(BaseModel):
     as_of_date: date
     counts: StatusCounts
     rules: RestockRules
-    items: list[RestockItem]  # urut: kritis, waspada, aman; lalu sisa hari terkecil
+    items: list[RestockItem]
 
 
-# --------------------------------------------------------------------------- #
-# /summary
-# --------------------------------------------------------------------------- #
 class SummaryItem(BaseModel):
-    """Bentuknya sama dengan item hasil /recommend-restock; field lain diabaikan."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -125,8 +111,6 @@ class SummaryItem(BaseModel):
 
 class SummaryRequest(BaseModel):
     items: list[SummaryItem] = Field(max_length=MAX_SUMMARY_ITEMS)
-    # true  = kalau AI gagal, pakai ringkasan templat (source "template").
-    # false = kalau AI gagal, balas 503.
     allow_fallback: bool = True
 
 
@@ -134,16 +118,11 @@ class SummaryResponse(BaseModel):
     summary: str
     source: Literal["ai", "template"]
     cached: bool = False
-    # Alasan memakai templat, mis. "llm_not_configured", "timeout", "http_429".
     fallback_reason: str | None = None
 
 
-# --------------------------------------------------------------------------- #
-# /classify
-# --------------------------------------------------------------------------- #
 class ClassifyRequest(BaseModel):
     products: list[ProductIn] = Field(min_length=1, max_length=MAX_PRODUCTS)
-    # Default "kmeans" karena unggul pada evaluasi perbandingan model di README.
     method: ClassifyMethod = "kmeans"
 
     @field_validator("products")
@@ -190,9 +169,6 @@ class ClassifyResponse(BaseModel):
     items: list[ClassifyItem]
 
 
-# --------------------------------------------------------------------------- #
-# Error
-# --------------------------------------------------------------------------- #
 class ErrorDetail(BaseModel):
     field: str | None = None
     message: str

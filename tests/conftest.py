@@ -1,5 +1,3 @@
-"""Fixture bersama: lingkungan bersih dan server palsu yang meniru API generatif."""
-
 import json
 import threading
 import time
@@ -25,7 +23,6 @@ ENV_VARS = [
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
-    """Tes tidak boleh terpengaruh .env asli dan tidak boleh memanggil API sungguhan."""
     for name in ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     from model.genai_summary import SUMMARY_CACHE
@@ -36,7 +33,6 @@ def clean_environment(monkeypatch):
 
 
 class LLMStub:
-    """Server HTTP lokal yang meniru endpoint POST /v1/chat/completions."""
 
     def __init__(self) -> None:
         self.requests: list[dict] = []
@@ -46,7 +42,7 @@ class LLMStub:
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):  # noqa: N802 (nama diwajibkan http.server)
+            def do_POST(self):
                 raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 stub.requests.append(
                     {
@@ -70,7 +66,7 @@ class LLMStub:
         class QuietServer(ThreadingHTTPServer):
             daemon_threads = True
 
-            def handle_error(self, request, client_address):  # klien timeout = socket putus
+            def handle_error(self, request, client_address):
                 pass
 
         self.server = QuietServer(("127.0.0.1", 0), Handler)

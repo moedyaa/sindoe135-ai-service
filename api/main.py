@@ -1,5 +1,3 @@
-"""Aplikasi FastAPI. Jalankan: uvicorn api.main:app --reload  (dokumentasi: /docs)"""
-
 import logging
 
 from fastapi import Depends, FastAPI, Header, Request
@@ -29,7 +27,6 @@ from model.genai_summary import AIUnavailableError, generate_summary
 
 logging.basicConfig(level=logging.INFO)
 
-# Gagal cepat saat server start kalau isi .env salah ketik.
 get_restock_config()
 get_llm_config()
 

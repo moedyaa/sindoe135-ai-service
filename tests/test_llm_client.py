@@ -1,5 +1,3 @@
-"""Tes klien API generatif terhadap server HTTP lokal palsu (tanpa internet)."""
-
 import json
 import socket
 
@@ -29,7 +27,6 @@ def test_successful_call_sends_openai_style_request(llm_stub):
         {"role": "system", "content": "aturan sistem"},
         {"role": "user", "content": "data pengguna"},
     ]
-    # Parameter opsional tidak dikirim kalau tidak diisi.
     assert "max_tokens" not in body
     assert "reasoning_effort" not in body
 
@@ -81,7 +78,7 @@ def test_timeout(llm_stub):
 
 
 def test_connection_refused():
-    with socket.socket() as sock:  # ambil port yang pasti tidak dipakai
+    with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     client = LLMClient(
@@ -92,7 +89,6 @@ def test_connection_refused():
     assert caught.value.reason == "connection_error"
 
 
-# ----------------------------------------------------------------- konfigurasi
 def test_llm_defaults_point_to_gemini_and_are_disabled_without_key():
     cfg = get_llm_config()
     assert cfg.base_url == DEFAULT_LLM_BASE_URL
