@@ -13,6 +13,7 @@ from model.genai_summary import (
     build_template_summary,
     clean_ai_output,
     generate_summary,
+    validate_ai_numbers,
 )
 from api.schemas import SummaryItem, SummaryRequest
 
@@ -221,3 +222,36 @@ def test_real_client_failure_path_falls_back(llm_stub, monkeypatch):
     result = generate_summary(request(NUGGET))
     assert result.source == "template"
     assert result.fallback_reason == "http_429"
+
+
+# ------------------------------------------------------------ validasi angka
+def test_validate_ai_numbers_accepts_grounded_numbers_and_product_weights():
+    nugget_500g = item(
+        id=1, name="Nugget Ayam 500g", status="kritis", stock=12, days_left=2.5, recommended_order=24
+    )
+    text = "Ada 1 produk kritis: pesan Nugget Ayam 500g sebanyak 24 unit (stok 12, sisa 2,5 hari)."
+    assert validate_ai_numbers(text, [nugget_500g]) == text
+
+
+def test_hallucinated_number_in_ai_output_falls_back_to_template():
+    cache = TTLCache()
+    result = generate_summary(
+        request(NUGGET),
+        llm=FakeLLM(reply="Segera pesan Nugget Ayam sebanyak 999 unit besok."),
+        cache=cache,
+        cfg=CFG,
+    )
+    assert result.source == "template"
+    assert result.fallback_reason == "invalid_numbers"
+    assert "Nugget Ayam" in result.summary
+    assert len(cache) == 0
+
+
+def test_hallucinated_number_raises_in_strict_mode():
+    with pytest.raises(AIUnavailableError, match="invalid_numbers"):
+        generate_summary(
+            request(NUGGET, allow_fallback=False),
+            llm=FakeLLM(reply="Stok tersisa 77 unit, pesan 88 unit."),
+            cache=TTLCache(),
+            cfg=CFG,
+        )

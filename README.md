@@ -347,7 +347,7 @@ Salin `.env.example` menjadi `.env` (file `.env` tidak ikut di-commit):
 |---|---|---|
 | `LLM_API_KEY` | kosong | Kunci API generatif. Kosong = `/summary` memakai templat |
 | `LLM_BASE_URL` | endpoint OpenAI-compatible Gemini | Alamat penyedia |
-| `LLM_MODEL` | `gemini-3.8-flash` | Nama model |
+| `LLM_MODEL` | `gemini-2.5-flash` | Nama model |
 | `LLM_TIMEOUT_SECONDS` | `20` | Batas waktu panggilan AI |
 | `SUMMARY_CACHE_TTL_SECONDS` | `86400` | Lama hasil ringkasan disimpan di memori (`0` = mati) |
 | `SERVICE_API_KEY` | kosong | Jika diisi, backend wajib mengirim header `X-API-Key` |

@@ -14,7 +14,7 @@ load_dotenv()
 DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # Nama model Gemini sering berganti. Salin nama persis dari Google AI Studio
 # lalu isi LLM_MODEL di .env bila model ini sudah tidak tersedia.
-DEFAULT_LLM_MODEL = "gemini-3.8-flash"
+DEFAULT_LLM_MODEL = "gemini-2.5-flash"
 
 
 def _env_str(name: str, default: str = "") -> str:
