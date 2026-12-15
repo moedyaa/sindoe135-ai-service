@@ -160,7 +160,7 @@ def evaluate_and_compare(
     ground_truth_map: Optional[Dict[str, str]] = None,
 ) -> Dict:
     features_full = load_and_extract_features(
-        data_dir, reference_date="2026-11-24", start_date="2026-10-01"
+        data_dir, reference_date="2026-12-09", start_date="2026-10-01"
     )
 
     thresh_clf = ThresholdClassifier(low_percentile=33.33, high_percentile=66.67, shift_factor=1.0)
@@ -179,8 +179,8 @@ def evaluate_and_compare(
             gt_thresh = _evaluate_ground_truth(y_true, [labels_thresh[i] for i in paired_idx])
             gt_kmeans = _evaluate_ground_truth(y_true, [labels_kmeans[i] for i in paired_idx])
 
-    feat_b1 = load_and_extract_features(data_dir, reference_date="2026-10-27", start_date="2026-10-01")
-    feat_b2 = load_and_extract_features(data_dir, reference_date="2026-11-24", start_date="2026-10-28")
+    feat_b1 = load_and_extract_features(data_dir, reference_date="2026-11-04", start_date="2026-10-01")
+    feat_b2 = load_and_extract_features(data_dir, reference_date="2026-12-09", start_date="2026-11-05")
 
     b1_t = ThresholdClassifier().fit_predict(feat_b1)
     b2_t = ThresholdClassifier().fit_predict(feat_b2)
@@ -254,9 +254,9 @@ def evaluate_and_compare(
 
     return {
         "jumlah_produk_uji": len(features_full),
-        "periode_minggu": 8,
-        "periode_hari": 55,
-        "rentang_tanggal": "2026-10-01 s.d. 2026-11-24",
+        "periode_minggu": 10,
+        "periode_hari": 70,
+        "rentang_tanggal": "2026-10-01 s.d. 2026-12-09",
         "stockout_count": stockout_count,
         "stockout_ever_count": stockout_ever_count,
         "threshold_cutoffs": {"p33": thresh_clf.p_low_, "p67": thresh_clf.p_high_},

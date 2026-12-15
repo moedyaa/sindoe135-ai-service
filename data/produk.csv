@@ -1,56 +1,111 @@
 ﻿id_produk,nama_produk,brand,kategori,satuan_stok,harga_jual
-P001,Ikan Olahan Tempura,ILM Frozen Food,Olahan Ikan,Pack,15000
-P002,Ikan Olahan Tempura Kotak,ILM Frozen Food,Olahan Ikan,Pack,15000
-P003,Ikan Olahan Bentuk Bintang,ILM Frozen Food,Olahan Ikan,Pack,15000
-P004,Ikan Olahan Bentuk Sukoi,ILM Frozen Food,Olahan Ikan,Pack,15000
-P005,Ikan Olahan Bentuk Panda,ILM Frozen Food,Olahan Ikan,Pack,15000
-P006,Ikan Olahan Bentuk Scallop,ILM Frozen Food,Olahan Ikan,Pack,15000
-P007,Ikan Olahan Soki,ILM Frozen Food,Olahan Ikan,Pack,30000
-P008,Ikan Olahan Soki Stik,ILM Frozen Food,Olahan Ikan,Pack,35000
-P009,Bakso Daging Sapi Dan Ayam,Maju Mapan Frozen Food,Bakso,Pack,45000
-P010,Bakso Urat,Maju Mapan Frozen Food,Bakso,Pack,45000
-P011,Bakso Kotak,Maju Mapan Frozen Food,Bakso,Pack,35000
-P012,Chicken Nugget Original 450 Gr,Kanzler Frozen Food,Nugget,Pack,50000
-P013,Crispy Chicken Nugget 450 Gr,Kanzler Frozen Food,Nugget,Pack,50000
-P014,Crispy Chicken Nugget Spicy 450 Gr,Kanzler Frozen Food,Nugget,Pack,55000
-P015,Original Cocktail 500 Gr,Kanzler Frozen Food,Frozen Food,Pack,55000
-P016,Original Cocktail 250 Gr,Kanzler Frozen Food,Frozen Food,Pack,45000
-P017,Cheese Cocktail 500 Gr,Kanzler Frozen Food,Frozen Food,Pack,65000
-P018,Nugget Ayam Sedaaap 250 Gr,So Nice Frozen Food,Nugget,Pack,15000
-P019,Nugget Ayam Sedaaap 500 Gr,So Nice Frozen Food,Nugget,Pack,35000
-P020,Nugget Ayam 500 Gr,So Eco Frozen Food,Nugget,Pack,35000
-P021,Nugget Ayam 1 Kg,So Eco Frozen Food,Nugget,Pack,30000
-P022,Chicken Nugget Ceria,Beelfoods Frozen Food,Nugget,Pack,30000
-P023,Chicken Nugget Safari,Beelfoods Frozen Food,Nugget,Pack,30000
-P024,Chicken Nugget Favorit,Beelfoods Frozen Food,Nugget,Pack,30000
-P025,Crispy Chicken Nugget,Beelfoods Frozen Food,Nugget,Pack,35000
-P026,Chicken Nugget Stick,Beelfoods Frozen Food,Nugget,Pack,27000
-P027,Chicken Nugget Crunchy,Beelfoods Frozen Food,Nugget,Pack,30000
-P028,Sosis Ayam Uenaaak,Beelfoods Frozen Food,Sosis,Pack,25000
-P029,Frozen French Fries,Beelfoods Frozen Food,Kentang,Pack,35000
-P030,Chicken Burger,Beelfoods Frozen Food,Olahan Daging & Ayam,Pack,30000
-P031,Bakso Ayam,Beelfoods Frozen Food,Bakso,Pack,20000
-P032,Bakso Ayam Mini,Beelfoods Frozen Food,Bakso,Pack,30000
-P033,Sosis Bakar Jumbo (8 Pcs),Mister Max Frozen Food,Sosis,Pack,35000
-P034,Sosis Bakar Jumbo (12 Pcs),Mister Max Frozen Food,Sosis,Pack,55000
-P035,Sosis Bakar Jumbo (14 Pcs),Mister Max Frozen Food,Sosis,Pack,55000
-P036,Sosis Bakar Mini (12 Pcs),Mister Max Frozen Food,Sosis,Pack,35000
-P037,Sosis Bakar Mini (14 Pcs),Mister Max Frozen Food,Sosis,Pack,40000
-P038,Sosis Ayam 750 Gr,Mister Max Frozen Food,Sosis,Pack,35000
-P039,Sosis Ayam 1 Kg,Mister Max Frozen Food,Sosis,Pack,45000
-P040,Beef Burger Patty,Mister Max Frozen Food,Olahan Daging & Ayam,Pack,65000
-P041,Beef Patty Original,Mister Max Frozen Food,Olahan Daging & Ayam,Pack,60000
-P042,Beef Burger,Mister Max Frozen Food,Olahan Daging & Ayam,Pack,50000
-P043,Beef Patty Premium,Mister Max Frozen Food,Olahan Daging & Ayam,Pack,55000
-P044,Beef Patty Mini,Mister Max Frozen Food,Olahan Daging & Ayam,Pack,45000
-P045,Slice Beef Premium,Produk Titipan,Olahan Daging & Ayam,Pack,65000
-P046,Slice Beef,Produk Titipan,Olahan Daging & Ayam,Pack,45000
-P047,Slice Chicken Premium,Produk Titipan,Olahan Daging & Ayam,Pack,50000
-P048,Slice Chicken,Produk Titipan,Olahan Daging & Ayam,Pack,35000
-P049,Sempol,Produk Titipan,Olahan Daging & Ayam,Pack,25000
+P001,Bakso Ayam,Belfoods ,Bakso,Pack,20000
+P002,Bakso Ayam,Fiesta,Bakso,Pack,28000
+P003,Bakso Ayam Mini,Belfoods ,Bakso,Pack,30000
+P004,Bakso Daging Sapi dan Ayam,Maju Mapan,Bakso,Pack,45000
+P005,Bakso Ikan,Cedea,Bakso,Pack,26000
+P006,Bakso Keju,Fiesta,Bakso,Pack,32000
+P007,Bakso Kotak,Maju Mapan,Bakso,Pack,35000
+P008,Bakso Salmon,Cedea,Bakso,Pack,30000
+P009,Bakso Sapi,Cedea,Bakso,Pack,27000
+P010,Bakso Udang,Cedea,Bakso,Pack,28000
+P011,Bakso Urat,Maju Mapan,Bakso,Pack,45000
+P012,Beef Burger,Mister Max ,Olahan Daging & Ayam,Pack,50000
+P013,Beef Burger Patty,Mister Max ,Olahan Daging & Ayam,Pack,65000
+P014,Beef Patty,Bernardi,Olahan Daging,Pack,40000
+P015,Beef Patty Mini,Mister Max ,Olahan Daging & Ayam,Pack,45000
+P016,Beef Patty Original,Mister Max ,Olahan Daging & Ayam,Pack,60000
+P017,Beef Patty Premium,Mister Max ,Olahan Daging & Ayam,Pack,55000
+P018,Bernardi Beef Patties Classic (10 pcs),Burger Bernardi ,Olahan Daging & Ayam,Pack,50000
+P019,Bernardi Beef Patties Classic (20 pcs),Burger Bernardi,Olahan Daging & Ayam,Pack,80000
+P020,Cheese Cocktail 500 gr,Kanzler,Frozen Food,Pack,65000
+P021,Chicken Burger,Belfoods,Olahan Daging & Ayam,Pack,30000
+P022,Chicken Karage,Fiesta,Olahan Ayam,Pack,35000
+P023,Chicken Nugget Ceria,Belfoods ,Nugget,Pack,30000
+P024,Chicken Nugget Crunchy,Belfoods ,Nugget,Pack,30000
+P025,Chicken Nugget Favorit,Belfoods ,Nugget,Pack,30000
+P026,Chicken Nugget Original 450 gr,Kanzler,Nugget,Pack,50000
+P027,Chicken Nugget Safari,Belfoods ,Nugget,Pack,30000
+P028,Chicken Nugget Stick,Belfoods ,Nugget,Pack,27000
+P029,Chicken Nugget Stick,So Good,Nugget,Pack,30000
+P030,Chicken Pok Pok,Fiesta,Olahan Ayam,Pack,33000
+P031,Chicken Strip,Fiesta,Olahan Ayam,Pack,34000
+P032,Chicken Wings,So Good,Olahan Ayam,Pack,37000
+P033,Chikuwa,Cedea,Olahan Ikan,Pack,28000
+P034,Cireng Frozen,Maryam Jaya,Olahan Tepung,Pack,16000
+P035,Crab Stick,Cedea,Olahan Ikan,Pack,26000
+P036,Crispy Chicken Nugget,Belfoods ,Nugget,Pack,35000
+P037,Crispy Chicken Nugget 450 gr,Kanzler,Nugget,Pack,50000
+P038,Crispy Chicken Nugget Spicy 450 gr,Kanzler,Nugget,Pack,55000
+P039,Daging Burger,Kanzler,Olahan Daging,Pack,38000
+P040,Daging Burger Sapi,Burger Bernardi,Olahan Daging & Ayam,Pack,75000
+P041,Dimsum Ayam,Cedea,Dumpling,Pack,28000
+P042,Dumpling Ayam,Cedea,Dumpling,Pack,25000
+P043,Dumpling Cheese,Jafpa,Dumpling,Pack,23000
+P044,Dumpling Chicken,Jafpa,Dumpling,Pack,23000
+P045,Dumpling Keju,Cedea,Dumpling,Pack,25000
+P046,Ekado,Cedea,Olahan Ikan,Pack,29000
+P047,Fish Nugget,Cedea,Olahan Ikan,Pack,26000
+P048,Fish Roll,Cedea,Olahan Ikan,Pack,25000
+P049,Frozen French Fries,Belfoods ,Kentang,Pack,35000
 P050,Gentuk Frozen,Produk Titipan,Olahan Daging & Ayam,Pack,10000
-P051,Bernardi Beef Patties Classic,Burger Bernardi,Olahan Daging & Ayam,Pack,50000
-P052,Daging Burger Sapi,Burger Bernardi,Olahan Daging & Ayam,Pack,75000
-P053,Bernardi Beef Patties Classic,Burger Bernardi,Olahan Daging & Ayam,Pack,80000
-P054,Roti Burger Bernardi,Burger Bernardi,Olahan Daging & Ayam,Pack,30000
-P055,Roti Burger Wijen,Burger Bernardi,Olahan Daging & Ayam,Pack,25000
+P051,Gyoza Ayam,Jafpa,Dumpling,Pack,27000
+P052,Ikan Olahan Bentuk Bintang,ILM Frozen Food,Olahan Ikan,Pack,15000
+P053,Ikan Olahan Bentuk Panda,ILM Frozen Food,Olahan Ikan,Pack,15000
+P054,Ikan Olahan Bentuk Scallop,ILM Frozen Food,Olahan Ikan,Pack,15000
+P055,Ikan Olahan Bentuk Sukoi,ILM Frozen Food,Olahan Ikan,Pack,15000
+P056,Ikan Olahan Soki,ILM Frozen Food,Olahan Ikan,Pack,30000
+P057,Ikan Olahan Soki Stik,ILM Frozen Food,Olahan Ikan,Pack,35000
+P058,Ikan Olahan Tempura,ILM Frozen Food,Olahan Ikan,Pack,15000
+P059,Ikan Olahan Tempura Kotak,ILM Frozen Food,Olahan Ikan,Pack,15000
+P060,Kaki Naga,Champ,Olahan Ayam,Pack,28000
+P061,Kentang Crinkle Cut,Fiesta,Kentang,Pack,31000
+P062,Kentang Goreng,Fiesta,Kentang,Pack,30000
+P063,Kentang Shoestring,So Good,Kentang,Pack,32000
+P064,Kentang Wedges,So Good,Kentang,Pack,33000
+P065,Kornet Sapi,Bernardi,Olahan Daging,Pack,26000
+P066,Kulit Dimsum,Finna,Kulit Olahan,Pack,17000
+P067,Kulit Lumpia,Finna,Kulit Olahan,Pack,18000
+P068,Nugget Ayam,Belfoods,Nugget,Pack,28000
+P069,Nugget Ayam,Cedea,Nugget,Pack,30000
+P070,Nugget Ayam 1 kg,So Eco,Nugget,Pack,30000
+P071,Nugget Ayam 500 gr,So Eco,Nugget,Pack,35000
+P072,Nugget Ayam Sedaaap 250 gr,So Nice ,Nugget,Pack,15000
+P073,Nugget Ayam Sedaaap 500 gr,So Nice ,Nugget,Pack,35000
+P074,Nugget Crispy,Belfoods,Nugget,Pack,29000
+P075,Nugget Dino,So Good,Nugget,Pack,31000
+P076,Nugget Stik,Fiesta,Nugget,Pack,32000
+P077,Original Cocktail 250 gr,Kanzler,Frozen Food,Pack,45000
+P078,Original Cocktail 500 gr,Kanzler,Frozen Food,Pack,55000
+P079,Otak-Otak,Cedea,Olahan Ikan,Pack,24000
+P080,Pangsit Goreng,Finna,Kulit Olahan,Pack,19000
+P081,Pempek Frozen,Cedea,Olahan Ikan,Pack,29000
+P082,Roti Burger,Sari Roti,Roti,Pack,22000
+P083,Roti Burger Bernardi,Burger Bernardi,Olahan Daging & Ayam,Pack,30000
+P084,Roti Burger Wijen,Burger Bernardi,Olahan Daging & Ayam,Pack,25000
+P085,Roti Hotdog,Sari Roti,Roti,Pack,23000
+P086,Roti Maryam,Maryam Jaya,Roti,Pack,25000
+P087,Samosa Daging,Bernardi,Olahan Daging,Pack,27000
+P088,Scallop,Cedea,Olahan Ikan,Pack,27000
+P089,Sempol,Produk Titipan,Olahan Daging & Ayam,Pack,25000
+P090,Slice Beef,Produk Titipan,Olahan Daging & Ayam,Pack,45000
+P091,Slice Beef Premium,Produk Titipan,Olahan Daging & Ayam,Pack,65000
+P092,Slice Chicken,Produk Titipan,Olahan Daging & Ayam,Pack,35000
+P093,Slice Chicken Premium,Produk Titipan,Olahan Daging & Ayam,Pack,50000
+P094,Smoked Beef,Bernardi,Olahan Daging,Pack,42000
+P095,Sosis Ayam,Belfoods,Sosis,Pack,20000
+P096,Sosis Ayam 1 kg,Mister Max ,Sosis,Pack,45000
+P097,Sosis Ayam 750 gr,Mister Max ,Sosis,Pack,35000
+P098,Sosis Ayam Uenaaak,Belfoods ,Sosis,Pack,25000
+P099,Sosis Bakar Jumbo (12 pcs),Mister Max ,Sosis,Pack,55000
+P100,Sosis Bakar Jumbo (14 pcs),Mister Max ,Sosis,Pack,55000
+P101,Sosis Bakar Jumbo (8 pcs),Mister Max ,Sosis,Pack,35000
+P102,Sosis Bakar Mini (12 pcs),Mister Max ,Sosis,Pack,35000
+P103,Sosis Bakar Mini (14 pcs),Mister Max ,Sosis,Pack,40000
+P104,Sosis Bratwurst,Kanzler,Sosis,Pack,39000
+P105,Sosis Cocktail,Champ,Sosis,Pack,24000
+P106,Sosis Mini,Champ,Sosis,Pack,22000
+P107,Sosis Sapi,Kanzler,Sosis,Pack,35000
+P108,Surimi Stick,Cedea,Olahan Ikan,Pack,27000
+P109,Tahu Bakso Frozen,Maju Mapan,Bakso,Pack,22000
+P110,Tempura,Cedea,Olahan Ikan,Pack,25000

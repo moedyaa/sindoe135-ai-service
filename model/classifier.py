@@ -48,14 +48,24 @@ def _resolve_csv_path(data_dir: str, *candidates: str) -> str:
     return os.path.join(data_dir, candidates[0])
 
 
+def _parse_date(raw: str) -> datetime:
+    token = raw.strip().split(" ")[0]
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(token, fmt)
+        except ValueError:
+            continue
+    raise ValueError(f"Format tanggal tidak dikenali: {raw!r}")
+
+
 def load_and_extract_features(
     data_dir: str,
-    reference_date: str = "2026-11-24",
+    reference_date: str = "2026-12-09",
     start_date: Optional[str] = "2026-10-01",
     period_days: int = DEFAULT_PERIOD_DAYS,
 ) -> List[Dict]:
-    ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
-    start_dt = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
+    ref_dt = _parse_date(reference_date)
+    start_dt = _parse_date(start_date) if start_date else None
 
     if start_dt is not None:
         window_days = max(1, (ref_dt - start_dt).days + 1)
@@ -91,13 +101,13 @@ def load_and_extract_features(
             pid = row["id_produk"].strip()
             if pid not in produk_map:
                 continue
-            tgl_str = row["tanggal_masuk"].strip()
-            in_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
+            in_dt = _parse_date(row["tanggal_masuk"])
+            tgl_str = in_dt.strftime("%Y-%m-%d")
             if in_dt > ref_dt:
                 continue
             bm_id = row["id_barang_masuk"].strip()
             qty_in = int(row["jumlah_masuk"])
-            exp_str = row["tanggal_kedaluwarsa"].strip()
+            exp_str = _parse_date(row["tanggal_kedaluwarsa"]).strftime("%Y-%m-%d")
             produk_map[pid]["total_masuk"] += qty_in
             produk_map[pid]["in_by_day"][tgl_str] += qty_in
             if produk_map[pid]["earliest_in_dt"] is None or in_dt < produk_map[pid]["earliest_in_dt"]:
@@ -115,8 +125,8 @@ def load_and_extract_features(
             pid = row["id_produk"].strip()
             if pid not in produk_map:
                 continue
-            tgl_str = row["tanggal_transaksi"].strip().split(" ")[0]
-            sale_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
+            sale_dt = _parse_date(row["tanggal_transaksi"])
+            tgl_str = sale_dt.strftime("%Y-%m-%d")
             if sale_dt > ref_dt:
                 continue
             qty_sold = int(row["jumlah_terjual"])
@@ -134,8 +144,8 @@ def load_and_extract_features(
                 pid = row["id_produk"].strip()
                 if pid not in produk_map:
                     continue
-                tgl_str = row["tanggal"].strip().split(" ")[0]
-                ps_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
+                ps_dt = _parse_date(row["tanggal"])
+                tgl_str = ps_dt.strftime("%Y-%m-%d")
                 if ps_dt > ref_dt:
                     continue
                 qty_adj = int(row["jumlah"])
@@ -220,7 +230,7 @@ def load_and_extract_features(
             nearest_exp_str = None
 
         if nearest_exp_str:
-            exp_dt = datetime.strptime(nearest_exp_str, "%Y-%m-%d")
+            exp_dt = _parse_date(nearest_exp_str)
             sisa_hari_exp = (exp_dt - ref_dt).days
         else:
             nearest_exp_str = "-"
@@ -263,10 +273,10 @@ def load_and_extract_features(
 
 def build_daily_sales_payload_from_csv(
     data_dir: str,
-    reference_date: str = "2026-11-24",
+    reference_date: str = "2026-12-09",
     window_days: int = 14,
 ) -> List[Dict]:
-    ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
+    ref_dt = _parse_date(reference_date)
     win_start_dt = ref_dt - timedelta(days=max(1, window_days) - 1)
 
     features = load_and_extract_features(
@@ -277,8 +287,8 @@ def build_daily_sales_payload_from_csv(
     with open(pj_path, "r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             pid = row["id_produk"].strip()
-            tgl_str = row["tanggal_transaksi"].strip().split(" ")[0]
-            sale_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
+            sale_dt = _parse_date(row["tanggal_transaksi"])
+            tgl_str = sale_dt.strftime("%Y-%m-%d")
             if win_start_dt <= sale_dt <= ref_dt:
                 sales_by_pid_day[pid][tgl_str] += int(row["jumlah_terjual"])
 

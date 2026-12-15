@@ -1,6 +1,26 @@
 ﻿id_pergerakan_stok,tanggal,id_produk,id_barang_masuk,jenis_pergerakan,jumlah,satuan_stok,keterangan
-PS00001,2026-10-06 13:20:40,P017,BM0017,Barang Rusak,1,Pack,Tidak ada catatan tambahan
-PS00002,2026-10-07 13:44:27,P031,BM0031,Produk Cacat,2,Pack,Tidak ada catatan tambahan
-PS00003,2026-10-09 13:04:54,P002,BM0059,Produk Cacat,2,Pack,Kondisi produk tidak layak jual
-PS00004,2026-10-26 15:39:17,P044,BM0118,Produk Cacat,2,Pack,Kondisi produk tidak layak jual
-PS00005,2026-10-29 13:21:23,P030,BM0107,Barang Rusak,2,Pack,Kemasan rusak atau bocor
+DUM-PS00001,2026-10-01 14:21:35,P060,DUM-BM0022,Produk Cacat,1,Pack,Kondisi produk tidak layak jual
+ASL-PS00001,2026-10-05 17:22:55,P037,ASL-BM0013,Barang Rusak,2,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00002,2026-10-06 15:42:32,P078,ASL-BM0015,Produk Cacat,1,Pack,Kondisi produk tidak layak jual
+DUM-PS00002,2026-10-10 16:46:05,P067,DUM-BM0066,Produk Cacat,3,Pack,Kondisi produk tidak layak jual
+DUM-PS00003,2026-10-16 14:57:44,P041,DUM-BM0108,Barang Rusak,3,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00003,2026-10-17 14:50:10,P059,ASL-BM0002,Produk Cacat,1,Pack,Kondisi produk tidak layak jual
+ASL-PS00004,2026-10-21 13:56:30,P073,ASL-BM0118,Barang Rusak,2,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00005,2026-10-23 17:15:52,P055,ASL-BM0127,Barang Rusak,1,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00006,2026-10-27 13:24:07,P027,ASL-BM0098,Barang Rusak,2,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00007,2026-11-04 17:13:26,P103,ASL-BM0131,Produk Cacat,2,Pack,Kondisi produk tidak layak jual
+DUM-PS00004,2026-11-11 08:46:25,P035,DUM-BM0102,Kedaluwarsa,14,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00005,2026-11-13 08:04:30,P046,DUM-BM0058,Kedaluwarsa,6,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00006,2026-11-17 17:26:12,P006,DUM-BM0115,Produk Cacat,2,Pack,Kondisi produk tidak layak jual
+ASL-PS00008,2026-11-18 18:28:44,P012,ASL-BM0232,Barang Rusak,1,Pack,Kemasan rusak atau bocor saat penyimpanan
+ASL-PS00009,2026-11-21 16:55:13,P015,ASL-BM0044,Produk Cacat,1,Pack,Kondisi produk tidak layak jual
+DUM-PS00007,2026-11-22 14:41:29,P094,DUM-BM0042,Barang Rusak,1,Pack,Kemasan rusak atau bocor saat penyimpanan
+DUM-PS00008,2026-11-23 08:25:47,P046,DUM-BM0144,Kedaluwarsa,18,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00009,2026-11-23 16:07:59,P043,DUM-BM0223,Barang Rusak,1,Pack,Kemasan rusak atau bocor saat penyimpanan
+DUM-PS00010,2026-11-25 09:03:06,P086,DUM-BM0072,Kedaluwarsa,25,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00011,2026-11-25 09:08:50,P010,DUM-BM0161,Kedaluwarsa,13,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00012,2026-11-25 09:27:46,P104,DUM-BM0139,Kedaluwarsa,11,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00013,2026-11-27 16:10:52,P061,DUM-BM0149,Produk Cacat,3,Pack,Kondisi produk tidak layak jual
+DUM-PS00014,2026-11-28 17:13:07,P009,DUM-BM0275,Produk Cacat,1,Pack,Kondisi produk tidak layak jual
+DUM-PS00015,2026-12-04 08:09:45,P039,DUM-BM0191,Kedaluwarsa,3,Pack,Produk melewati tanggal kedaluwarsa
+DUM-PS00016,2026-12-05 15:13:27,P030,DUM-BM0276,Barang Rusak,2,Pack,Kemasan rusak atau bocor saat penyimpanan

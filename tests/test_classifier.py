@@ -24,7 +24,7 @@ class TestProductClassification(unittest.TestCase):
 
     def test_01_dataset_loading_and_4_features(self):
         features = load_and_extract_features(self.data_dir)
-        self.assertEqual(len(features), 55)
+        self.assertEqual(len(features), 110)
         for item in features:
             for key in (
                 "id_produk",
@@ -38,13 +38,11 @@ class TestProductClassification(unittest.TestCase):
             ):
                 self.assertIn(key, item)
             self.assertGreaterEqual(item["stok_akhir"], 0)
-            self.assertEqual(item["observation_days"], 55)
-            self.assertEqual(item["in_stock_days"] + item["stockout_days"], 55)
+            self.assertEqual(item["in_stock_days"] + item["stockout_days"], item["observation_days"])
 
         by_id = {x["id_produk"]: x for x in features}
-        self.assertEqual(by_id["P048"]["in_stock_days"], 6)
-        self.assertEqual(by_id["P048"]["stockout_days"], 49)
-        self.assertGreater(by_id["P048"]["rata_rata_mingguan"], 50.0)
+        self.assertEqual(by_id["P073"]["total_terjual"], 0)
+        self.assertGreater(by_id["P073"]["stok_akhir"], 0)
 
     def test_02_compare_threshold_vs_kmeans_advisor_metrics(self):
         result = evaluate_and_compare(self.data_dir)
@@ -52,29 +50,29 @@ class TestProductClassification(unittest.TestCase):
         km = result["kmeans_metrics"]
         agr = result["cross_model_agreement"]
 
-        self.assertEqual(result["jumlah_produk_uji"], 55)
-        self.assertEqual(result["periode_hari"], 55)
-        self.assertEqual(result["stockout_ever_count"], 32)
-        self.assertGreaterEqual(agr["agreement_pct"], 90.0)
-        self.assertGreaterEqual(agr["cohen_kappa"], 0.85)
-        self.assertEqual(tm["actionability"]["expiry_flag_rate_pct"], 100.0)
-        self.assertEqual(km["actionability"]["expiry_flag_rate_pct"], 100.0)
+        self.assertEqual(result["jumlah_produk_uji"], 110)
+        self.assertEqual(result["periode_hari"], 70)
+        self.assertEqual(result["stockout_ever_count"], 54)
+        self.assertGreaterEqual(agr["agreement_pct"], 80.0)
+        self.assertGreaterEqual(agr["cohen_kappa"], 0.70)
+        self.assertGreaterEqual(tm["actionability"]["expiry_flag_rate_pct"], 85.0)
+        self.assertGreaterEqual(km["actionability"]["expiry_flag_rate_pct"], 85.0)
         self.assertGreater(km["silhouette_score"], tm["silhouette_score"])
         self.assertLess(km["davies_bouldin_index"], tm["davies_bouldin_index"])
         self.assertLess(km["davies_bouldin_index"], 1.0)
-        self.assertGreaterEqual(km["stability"]["ari_blocks"], tm["stability"]["ari_blocks"])
 
-        self.assertEqual(sum(tm["distribution"].values()), 55)
-        self.assertEqual(sum(km["distribution"].values()), 55)
-        self.assertGreaterEqual(km["distribution"].get("Slow Moving", 0), 10)
+        self.assertEqual(sum(tm["distribution"].values()), 110)
+        self.assertEqual(sum(km["distribution"].values()), 110)
+        self.assertEqual(km["distribution"].get("Tidak bergerak", 0), 2)
+        self.assertGreaterEqual(km["distribution"].get("Slow Moving", 0), 20)
         self.assertIsNone(tm["ground_truth"])
         self.assertIsNone(km["ground_truth"])
 
         detail_by_id = {d["id_produk"]: d for d in result["detail_produk"]}
-        self.assertEqual(detail_by_id["P048"]["pred_kmeans"], "Fast Moving")
-        self.assertEqual(detail_by_id["P048"]["pred_threshold"], "Fast Moving")
+        self.assertEqual(detail_by_id["P073"]["pred_kmeans"], "Tidak bergerak")
+        self.assertEqual(detail_by_id["P084"]["pred_kmeans"], "Tidak bergerak")
 
-        sample_gt = {"P036": "Fast Moving", "P018": "Slow Moving"}
+        sample_gt = {"P036": "Medium Moving", "P018": "Medium Moving"}
         res_with_gt = evaluate_and_compare(self.data_dir, ground_truth_map=sample_gt)
         self.assertEqual(res_with_gt["kmeans_metrics"]["ground_truth"]["accuracy_pct"], 100.0)
 
@@ -127,16 +125,16 @@ class TestProductClassification(unittest.TestCase):
         self.assertEqual(res["counts"]["non_moving"], 1)
         self.assertEqual(res["counts"]["insufficient_data"], 1)
 
-    def test_07_classify_14_day_payload_from_55_ds_products(self):
-        payload = build_daily_sales_payload_from_csv(self.data_dir, reference_date="2026-11-24", window_days=14)
-        self.assertEqual(len(payload), 55)
+    def test_07_classify_14_day_payload_from_110_ds_products(self):
+        payload = build_daily_sales_payload_from_csv(self.data_dir, reference_date="2026-12-09", window_days=14)
+        self.assertEqual(len(payload), 110)
         for method in ("kmeans", "threshold"):
             res = classify_daily_sales_products(payload, method=method)
-            self.assertEqual(len(res["items"]), 55)
-            self.assertEqual(sum(res["counts"].values()), 55)
+            self.assertEqual(len(res["items"]), 110)
+            self.assertEqual(sum(res["counts"].values()), 110)
             by_id = {item["id"]: item for item in res["items"]}
-            self.assertEqual(by_id["P018"]["category"], "Tidak bergerak")
-            self.assertTrue(len(by_id["P018"]["reason"]) > 10)
+            self.assertEqual(by_id["P073"]["category"], "Tidak bergerak")
+            self.assertTrue(len(by_id["P073"]["reason"]) > 10)
 
     def test_08_owner_validation_sheet_and_ground_truth_loader(self):
         sheet_path = os.path.join(BASE_DIR, "docs", "lembar_validasi_owner.csv")

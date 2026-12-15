@@ -22,7 +22,7 @@ Komponen AI pada proyek ini dirancang untuk membantu pemilik usaha mengambil kep
 
 ## 3. Skema Data & Ekstraksi Fitur (Selaras dengan Tim Data Science)
 
-Berdasarkan dokumen skema data bersama tim Data Science (`refrensi.docx`) dan dataset final tim DS (**55 produk *frozen food*, 487 detail penjualan dari 305 transaksi, 175 catatan barang masuk, dan 5 penyesuaian stok pada periode 1 Oktober – 24 November 2026 / 55 hari**), sistem memproses 4 tabel CSV utama dengan aturan **FEFO (*First Expired First Out*)**, batas peringatan kedaluwarsa **14 hari**, dan batas minimum sisa stok **5 pack**:
+Berdasarkan dokumen skema data bersama tim Data Science (`refrensi.docx`) dan dataset gabungan terbaru tim DS (**110 produk *frozen food* [55 produk data asli + 55 produk simulasi pelengkap], 1.750 detail penjualan, 640 catatan barang masuk, dan 25 penyesuaian stok pada periode 1 Oktober – 9 Desember 2026 / 70 hari**), sistem memproses 4 tabel CSV utama dengan aturan **FEFO (*First Expired First Out*)**, batas peringatan kedaluwarsa **14 hari**, dan batas minimum sisa stok **5 pack**:
 
 1. **`produk.csv`**: `id_produk`, `nama_produk`, `brand`, `kategori`, `satuan_stok`, `harga_jual`
 2. **`penjualan.csv`**: `id_detail_penjualan`, `id_transaksi`, `tanggal_transaksi`, `id_produk`, `id_barang_masuk` *(FK batch FEFO)*, `jumlah_terjual`, `satuan_terjual`, `harga_jual_satuan`
@@ -45,43 +45,43 @@ Setiap produk juga dilengkapi teks **`reason`** untuk ditampilkan di *dashboard*
 
 ## 4. Perbandingan 2 Konfigurasi Model Klasifikasi (3 Kelas + 2 Status Aturan)
 
-Untuk menentukan metode klasifikasi terbaik secara lebih sah (tidak hanya bergantung pada metrik internal klaster), tim membandingkan dua konfigurasi model pada **dataset final tim Data Science** (**55 produk *frozen food*, 487 detail penjualan / 305 transaksi selama 1 Oktober – 24 November 2026 / 55 hari**) menggunakan evaluasi berlapis:
+Untuk menentukan metode klasifikasi terbaik secara lebih sah (tidak hanya bergantung pada metrik internal klaster), tim membandingkan dua konfigurasi model pada **dataset gabungan terbaru tim Data Science** (**110 produk *frozen food*, 1.750 detail penjualan selama 1 Oktober – 9 Desember 2026 / 70 hari**) menggunakan evaluasi berlapis:
 
 1. **Konfigurasi 1 — Aturan Ambang Batas 3 Kelas (*Threshold* Persentil P33/P67):**
-   * Memisahkan produk aktif menggunakan persentil ke-33 (`4.1995 pack/minggu`) dan ke-67 (`9.6938 pack/minggu`) pada rata-rata penjualan mingguan berstok (selaras dengan `analisistreshold.py` tim DS).
+   * Memisahkan produk aktif menggunakan persentil ke-33 (`7.3663 pack/minggu`) dan ke-67 (`15.2091 pack/minggu`) pada rata-rata penjualan mingguan berstok (selaras dengan `rekap_moving_3_kelas.csv` tim DS).
 2. **Konfigurasi 2 — *K-Means Clustering* ($K=3$, Reproducible):**
    * Menggunakan 4 fitur multi-dimensi terstandarisasi (*Z-Score*, sudah menangani hari/minggu *stock-out*), `random_state=42`, `n_init=10` (K-Means++), lalu mengurutkan klaster menurut pusat kecepatan jual (`log_avg_weekly_sales`) agar label **Fast**, **Medium**, dan **Slow** konsisten.
 
-### Tabel Hasil Perbandingan Evaluasi Model (Dataset Final Tim DS: 55 Produk, 55 Hari, *Stock-out Aware*)
+### Tabel Hasil Perbandingan Evaluasi Model (Dataset Gabungan Tim DS: 110 Produk, 70 Hari, *Stock-out Aware*)
 
 | Metrik Evaluasi | Konfigurasi 1: *Threshold* Persentil (P33/P67) | Konfigurasi 2: *K-Means* ($K=3$, 4 Fitur) | Keterangan / Interpretasi |
 | :--- | :---: | :---: | :--- |
-| **1. Stabilitas Antarblok Okt vs Nov (ARI)** *(n=43 berstok ≥7h)* | `0.1829` (`48.84%`) | **`0.1875`** (**`55.81%`**) | Setelah penanganan *stock-out*, stabilitas naik tajam dari `0.0125` ke `0.1875`; *K-Means* lebih stabil daripada *Threshold*. |
-| **2. Sensitivitas Ambang Threshold ($\pm 15\%$)** | `7` / `3` produk pindah | *N/A (non-threshold)* | Pergeseran ambang $\pm 15\%$ memindahkan hingga 7 produk di wilayah perbatasan (*Medium*). |
-| **3. Kesesuaian Tindakan: Deteksi Risiko Expired $\le 14$h** | `100.0%` (1/1) | `100.0%` (1/1) | Produk berisiko kedaluwarsa (`P018`, stok 91 pack, sisa 10 hari) tepat masuk *Slow Moving* untuk ditahan restock. |
-| **   Kesesuaian Tindakan: Fast Stok $\le 5$ (Prioritas)** | `18` produk | `16` produk | Seluruh produk *Fast Moving* dengan stok menipis (`<= 5 pack`) teridentifikasi sebagai prioritas pemesanan. |
-| **4. [Pendukung] Silhouette Score** *(↑ lebih baik)* | `0.3582` | **`0.4105`** | Dilaporkan sebagai pendukung geometri klaster; *K-Means* lebih terpisah di ruang 4 fitur. |
-| **   [Pendukung] Davies-Bouldin Index** *(↓ baik)* | `0.8101` | **`0.7628`** | Klaster *K-Means* lebih rapat dan memiliki tumpukan antar-klaster lebih kecil. |
-| **Kesepakatan Antar-Model (*Threshold* vs *K-Means*)** | **`52/55` (`94.55%`)** | **Kappa = `0.9180` / ARI = `0.8341`** | Setelah *stock-out* ditangani, kedua metode sangat konsisten (hanya berbeda pada 3 produk perbatasan). |
-| **Distribusi Kelas (55 Produk)** | 18 Fast, 19 Med, 18 Slow | 16 Fast, 22 Med, 17 Slow | Distribusi kedua model seimbang; produk cepat habis karena *stock-out* (mis. `P048`: 49 pack dalam 6 hari berstok) tepat masuk *Fast Moving*. |
+| **1. Stabilitas Antarblok (1 Okt–4 Nov vs 5 Nov–9 Des, ARI)** *(n=95)* | `0.1026` (`52.63%`) | `0.0740` (`50.53%`) | Kedua model memiliki tingkat stabilitas antarblok yang relatif dekat (~50–53% produk tetap di kelas sama). |
+| **2. Sensitivitas Ambang Threshold ($\pm 15\%$)** | `14` / `10` produk pindah | *N/A (non-threshold)* | Pergeseran ambang $\pm 15\%$ memindahkan hingga 14 produk di wilayah perbatasan (*Medium*). |
+| **3. Kesesuaian Tindakan: Deteksi Risiko Expired $\le 14$h** | `92.86%` | `85.71%` | Mayoritas produk berisiko kedaluwarsa tepat masuk *Slow Moving* / *Tidak bergerak* untuk ditahan restock. |
+| **   Kesesuaian Tindakan: Fast Stok $\le 5$ (Prioritas)** | `17` produk | `15` produk | Seluruh produk *Fast Moving* dengan stok menipis (`<= 5 pack`) teridentifikasi sebagai prioritas pemesanan. |
+| **4. [Pendukung] Silhouette Score** *(↑ lebih baik)* | `0.2645` | **`0.3907`** | *K-Means* jauh lebih terpisah di ruang 4 fitur (`+0.126` lebih tinggi daripada *Threshold*). |
+| **   [Pendukung] Davies-Bouldin Index** *(↓ baik)* | `1.0093` | **`0.8227`** | Klaster *K-Means* lebih rapat dan tumpukan antar-klaster lebih kecil (`< 1.0`). |
+| **Kesepakatan Antar-Model (*Threshold* vs *K-Means*)** | **`90/110` (`81.82%`)** | **Kappa = `0.732` / ARI = `0.5138`** | Kedua metode memiliki kesepakatan tinggi (*substantial agreement*). |
+| **Distribusi Kelas (110 Produk)** | 36 Fast, 36 Med, 36 Slow, 2 Tidak bergerak | 24 Fast, 54 Med, 30 Slow, 2 Tidak bergerak | Aturan khusus otomatis menangkap **2 produk `Tidak bergerak`** (`P073`, `P084`) sebelum klastering. |
 
 > **Catatan Kejujuran & Keputusan Implementasi:**  
-> Pada dataset final DS, **32 dari 55 produk pernah mengalami *stock-out*** (`29` bersisa 0 pack di akhir periode). Sesuai saran Advisor Bagian 2.2d, hari/minggu ketika stok 0 tidak lagi dihitung sebagai permintaan nol sehingga kesepakatan antar-model meningkat dari `58.18%` menjadi **`94.55%`** dan distribusi K-Means menjadi seimbang (`16 Fast, 22 Med, 17 Slow`). Pada jendela penuh 55 hari, semua produk terjual minimal 3 pack sehingga status `Tidak bergerak` & `Data belum cukup` tidak terpicu; namun pada jendela 14 hari (`POST /classify`), **9 produk berstok tanpa penjualan 14 hari terakhir** (termasuk `P018`) otomatis terdeteksi sebagai **`Tidak bergerak`**.  
+> Pada dataset gabungan terbaru DS (110 produk), **54 dari 110 produk pernah mengalami *stock-out*** (`20` bersisa 0 pack di akhir periode) dan **2 produk (`P073`, `P084`) otomatis terdeteksi sebagai `Tidak bergerak`** karena tidak terjual sama sekali sementara stok masih ada.  
 > Untuk tahap validasi akhir di Minggu 4, kami merencanakan sesi singkat (20–30 menit) meminta pemilik/pegawai UMKM melabeli 30–40 produk sebagai *Fast/Medium/Slow* (`ground_truth_map` pada `model/evaluate_models.py`) guna menghitung akurasi, *macro-F1*, dan *Cohen's Kappa* terhadap *ground truth* toko.  
 > Untuk saat ini, **K-Means ($K=3$, 4 fitur)** dipasang sebagai model *default* pada `POST /classify` (dengan opsi `method="threshold"` tetap tersedia apabila hasil validasi owner nanti menunjukkan metode lebih sederhana lebih disukai).
 
 ### Pemeriksaan Keseimbangan Kelas & Penanganannya
-Karena data penjualan *frozen food* cenderung miring (*skewed* / hukum Pareto) dan 32 dari 55 produk sempat mengalami *stock-out*, kami memeriksa keseimbangan distribusi kelas pada `model/evaluate_models.py` (`compute_class_balance`) serta menerapkan tiga penanganan di tahap preprocessing:
+Karena data penjualan *frozen food* cenderung miring (*skewed* / hukum Pareto) dan 54 dari 110 produk sempat mengalami *stock-out*, kami memeriksa keseimbangan distribusi kelas pada `model/evaluate_models.py` (`compute_class_balance`) serta menerapkan tiga penanganan di tahap preprocessing:
 1. **Transformasi `log1p`** pada laju penjualan mingguan dan rasio stok agar produk sangat laris (*outlier*) tidak menarik pusat klaster dan membuat satu kelas menumpuk.
 2. **Penanganan hari/minggu *stock-out*** sehingga produk laris yang sempat habis stok tidak keliru menumpuk di kelas *Slow Moving*.
 3. **Standardisasi *Z-Score*** pada keempat fitur sebelum K-Means dijalankan.
 
 | Model | Fast Moving | Medium Moving | Slow Moving | Rasio Max/Min | Status Keseimbangan |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Threshold (P33/P67)** | `18` (`32.7%`) | `19` (`34.5%`) | `18` (`32.7%`) | `1.06x` | **Seimbang** ($\le 1.5\times$) |
-| **K-Means ($K=3$, 4 Fitur)** | `16` (`29.1%`) | `22` (`40.0%`) | `17` (`30.9%`) | `1.38x` | **Seimbang** ($\le 1.5\times$) |
+| **Threshold (P33/P67)** | `36` (`33.3%`) | `36` (`33.3%`) | `36` (`33.3%`) | `1.00x` | **Seimbang** ($\le 1.5\times$) |
+| **K-Means ($K=3$, 4 Fitur)** | `24` (`22.2%`) | `54` (`50.0%`) | `30` (`27.8%`) | `2.25x` | **Cukup seimbang** ($\le 2.5\times$) |
 
-Hasil pemeriksaan menunjukkan kedua model menghasilkan distribusi 3 kelas yang **seimbang** (rasio kelas terbesar terhadap terkecil $\le 1.5\times$) tanpa perlu *oversampling* buatan.
+Hasil pemeriksaan menunjukkan kedua model menghasilkan distribusi 3 kelas yang **seimbang hingga cukup seimbang** (plus 2 produk `Tidak bergerak` yang dipisahkan di awal oleh aturan khusus) tanpa perlu *oversampling* buatan.
 
 ---
 
@@ -383,7 +383,7 @@ Kode HTTP: `400` (nilai/format tidak valid), `401` (`X-API-Key` salah/kosong), `
 ---
 
 ## 8. Sumber Data, API, dan Library yang Digunakan
-* **Dataset & Skema Data:** Dataset final tim Data Science berisi 55 produk *frozen food* selama periode 1 Oktober – 24 November 2026 (`data/produk.csv`, `data/penjualan.csv`, `data/barang_masuk.csv`, `data/penyesuaian_stok.csv`) serta `data/sample_products.json` sebagai fixture uji endpoint REST API untuk UMKM Sindoe135 Frozen Food Ponorogo.
+* **Dataset & Skema Data:** Dataset gabungan terbaru tim Data Science berisi 110 produk *frozen food* (55 data asli + 55 data simulasi pelengkap) selama periode 1 Oktober – 9 Desember 2026 (`data/produk.csv`, `data/penjualan.csv`, `data/barang_masuk.csv`, `data/penyesuaian_stok.csv`) serta `data/sample_products.json` sebagai fixture uji endpoint REST API untuk UMKM Sindoe135 Frozen Food Ponorogo.
 * **API Generative AI:** Google Gemini API (endpoint *OpenAI-compatible*) / OpenAI Chat Completions API untuk ringkasan saran mingguan di `POST /summary`.
 * **Library Python Utama:** `fastapi` (framework REST API), `uvicorn` (ASGI server), `pydantic` (validasi skema JSON), `requests` (HTTP client LLM), `python-dotenv` (konfigurasi `.env`), `pytest` & `httpx` (pengujian otomatis). Modul klasifikasi dan evaluasi (`model/classifier.py`, `model/evaluate_models.py`) dibangun menggunakan pustaka standar Python 3.12 agar ringan dan mudah di-deploy.
 
@@ -391,5 +391,5 @@ Kode HTTP: `400` (nilai/format tidak valid), `401` (`X-API-Key` salah/kosong), `
 
 ## 9. Batasan Sistem
 * **Berupa Prototype (Bukan Sistem Operasional Resmi):** Aplikasi ini dibuat untuk demonstrasi dan validasi solusi kepada UMKM, belum ditujukan untuk pemakaian operasional penuh sehari-hari.
-* **Sebagian Data Uji:** Sistem dievaluasi menggunakan dataset final tim DS berisi 55 variasi produk selama periode 55 hari (1 Oktober – 24 November 2026) yang sudah distandardisasi.
+* **Sebagian Data Uji:** Sistem dievaluasi menggunakan dataset gabungan tim DS berisi 110 variasi produk selama periode 70 hari (1 Oktober – 9 Desember 2026) yang sudah distandardisasi.
 * **Fitur di Luar Cakupan:** Sistem tidak mencakup prediksi permintaan musiman yang kompleks, asisten tanya jawab (*chatbot*), pemindaian *barcode*, integrasi langsung dengan aplikasi kasir iPad lama, mesin pembayaran, pencetak struk, maupun pencatatan laporan keuangan toko.
