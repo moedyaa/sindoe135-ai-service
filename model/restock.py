@@ -53,11 +53,11 @@ def _expiry_note(days_to_expiry: int, at_risk: int) -> str | None:
     if at_risk <= 0:
         return None
     if days_to_expiry < 0:
-        return f"Tanggal kedaluwarsa sudah lewat; {at_risk} unit perlu diperiksa dan disisihkan."
+        return f"Tanggal kedaluwarsa sudah lewat; {at_risk} pack perlu diperiksa dan disisihkan."
     if days_to_expiry == 0:
-        return f"{at_risk} unit kedaluwarsa hari ini dan diperkirakan tidak terjual."
+        return f"{at_risk} pack kedaluwarsa hari ini dan diperkirakan tidak terjual."
     return (
-        f"{at_risk} unit diperkirakan tidak terjual sebelum kedaluwarsa "
+        f"{at_risk} pack diperkirakan tidak terjual sebelum kedaluwarsa "
         f"({days_to_expiry} hari lagi)."
     )
 

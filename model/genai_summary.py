@@ -29,20 +29,20 @@ SYSTEM_PROMPT = (
     "Contoh 1:\n"
     "Input:\n"
     "Jumlah produk yang perlu perhatian: 2\n"
-    "1. Nugget Ayam 500g | status: kritis | stok: 12 | sisa hari: 3 | saran pesan: 24 | berisiko kedaluwarsa: 0 unit\n"
-    "2. Sosis Sapi 1kg | status: waspada | stok: 30 | sisa hari: 6 | saran pesan: 15 | berisiko kedaluwarsa: 0 unit\n"
+    "1. Nugget Ayam 500g | status: kritis | stok: 12 | sisa hari: 3 | saran pesan: 24 | berisiko kedaluwarsa: 0 pack\n"
+    "2. Sosis Sapi 1kg | status: waspada | stok: 30 | sisa hari: 6 | saran pesan: 15 | berisiko kedaluwarsa: 0 pack\n"
     "Output:\n"
     "Ada 1 produk kritis dan 1 produk waspada yang perlu diperhatikan minggu ini. "
-    "Segera pesan Nugget Ayam 500g sebanyak 24 unit karena stok 12 unit diperkirakan habis dalam 3 hari, "
-    "lalu lanjutkan pesan Sosis Sapi 1kg sebanyak 15 unit.\n\n"
+    "Segera pesan Nugget Ayam 500g sebanyak 24 pack karena stok 12 pack diperkirakan habis dalam 3 hari, "
+    "lalu lanjutkan pesan Sosis Sapi 1kg sebanyak 15 pack.\n\n"
     "Contoh 2:\n"
     "Input:\n"
     "Jumlah produk yang perlu perhatian: 2\n"
-    "1. Dimsum Ayam | status: kritis | stok: 0 | sisa hari: 0 | saran pesan: 18 | berisiko kedaluwarsa: 0 unit\n"
-    "2. Cireng Isi | status: aman | stok: 60 | sisa hari: 20 | saran pesan: 0 | berisiko kedaluwarsa: 10 unit\n"
+    "1. Dimsum Ayam | status: kritis | stok: 0 | sisa hari: 0 | saran pesan: 18 | berisiko kedaluwarsa: 0 pack\n"
+    "2. Cireng Isi | status: aman | stok: 60 | sisa hari: 20 | saran pesan: 0 | berisiko kedaluwarsa: 10 pack\n"
     "Output:\n"
-    "Dimsum Ayam sudah habis sehingga perlu segera dipesan 18 unit. "
-    "Untuk Cireng Isi, stok masih aman namun ada 10 unit berisiko kedaluwarsa sehingga sebaiknya didorong penjualannya."
+    "Dimsum Ayam sudah habis sehingga perlu segera dipesan 18 pack. "
+    "Untuk Cireng Isi, stok masih aman namun ada 10 pack berisiko kedaluwarsa sehingga sebaiknya didorong penjualannya."
 )
 
 _SEVERITY = {"kritis": 0, "waspada": 1, "aman": 2}
@@ -131,7 +131,7 @@ def build_template_summary(items: Sequence[SummaryItem]) -> str:
     risky = [i for i in ordered if _has_expiry_risk(i)]
     if risky:
         listed = "; ".join(
-            f"{_clean_name(i.name)} ({_num(i.at_risk_qty)} unit berisiko)" for i in risky[:3]
+            f"{_clean_name(i.name)} ({_num(i.at_risk_qty)} pack berisiko)" for i in risky[:3]
         )
         sentences.append(f"Waspadai kedaluwarsa: {listed}.")
 
@@ -147,7 +147,7 @@ def build_prompt(items: Sequence[SummaryItem]) -> tuple[str, str]:
         lines.append(
             f"{index}. {_clean_name(item.name)} | status: {item.status} | stok: {_num(item.stock)}"
             f" | sisa hari: {days} | saran pesan: {item.recommended_order}"
-            f" | berisiko kedaluwarsa: {_num(item.at_risk_qty)} unit"
+            f" | berisiko kedaluwarsa: {_num(item.at_risk_qty)} pack"
         )
     header = f"Jumlah produk yang perlu perhatian: {len(ordered)}"
     if len(ordered) > len(shown):

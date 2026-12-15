@@ -22,7 +22,7 @@ Komponen AI pada proyek ini dirancang untuk membantu pemilik usaha mengambil kep
 
 ## 3. Skema Data & Ekstraksi Fitur (Selaras dengan Tim Data Science)
 
-Berdasarkan dokumen skema data bersama tim Data Science (`refrensi.docx`) dan dataset final tim DS (**55 produk *frozen food*, 487 detail penjualan dari 305 transaksi, 175 catatan barang masuk, dan 5 penyesuaian stok pada periode 1 Oktober – 24 November 2026 / 55 hari**), sistem memproses 4 tabel CSV utama dengan aturan **FEFO (*First Expired First Out*)**, batas peringatan kedaluwarsa **14 hari**, dan batas minimum sisa stok **5 unit**:
+Berdasarkan dokumen skema data bersama tim Data Science (`refrensi.docx`) dan dataset final tim DS (**55 produk *frozen food*, 487 detail penjualan dari 305 transaksi, 175 catatan barang masuk, dan 5 penyesuaian stok pada periode 1 Oktober – 24 November 2026 / 55 hari**), sistem memproses 4 tabel CSV utama dengan aturan **FEFO (*First Expired First Out*)**, batas peringatan kedaluwarsa **14 hari**, dan batas minimum sisa stok **5 pack**:
 
 1. **`produk.csv`**: `id_produk`, `nama_produk`, `brand`, `kategori`, `satuan_stok`, `harga_jual`
 2. **`penjualan.csv`**: `id_detail_penjualan`, `id_transaksi`, `tanggal_transaksi`, `id_produk`, `id_barang_masuk` *(FK batch FEFO)*, `jumlah_terjual`, `satuan_terjual`, `harga_jual_satuan`
@@ -242,7 +242,7 @@ Format `products` sama persis dengan `/recommend-restock` (`ProductIn`). Field `
       "days_to_expiry": 5,
       "at_risk_qty": 10,
       "expiry_risk": true,
-      "note": "10 unit diperkirakan tidak terjual sebelum kedaluwarsa (5 hari lagi)."
+      "note": "10 pack diperkirakan tidak terjual sebelum kedaluwarsa (5 hari lagi)."
     }
   ]
 }
@@ -274,7 +274,7 @@ Menerima `items` langsung dari hasil `/recommend-restock`. Prompt pada `model/ge
 **Response Body (`200 OK`):**
 ```json
 {
-  "summary": "Prioritas pesanan minggu ini: segera pesan Nugget Ayam 500g sebanyak 24 unit karena stok tersisa 12 unit (diperkirakan habis dalam 3 hari).",
+  "summary": "Prioritas pesanan minggu ini: segera pesan Nugget Ayam 500g sebanyak 24 pack karena stok tersisa 12 pack (diperkirakan habis dalam 3 hari).",
   "source": "template",
   "cached": false,
   "fallback_reason": "llm_not_configured"
@@ -360,7 +360,7 @@ Salin `.env.example` menjadi `.env` (file `.env` tidak ikut di-commit):
 |---|---|---|
 | `LLM_API_KEY` | kosong | Kunci API generatif. Kosong = `/summary` memakai templat |
 | `LLM_BASE_URL` | endpoint OpenAI-compatible Gemini | Alamat penyedia |
-| `LLM_MODEL` | `gemini-2.5-flash` | Nama model |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Nama model |
 | `LLM_TIMEOUT_SECONDS` | `20` | Batas waktu panggilan AI |
 | `SUMMARY_CACHE_TTL_SECONDS` | `86400` | Lama hasil ringkasan disimpan di memori (`0` = mati) |
 | `SERVICE_API_KEY` | kosong | Jika diisi, backend wajib mengirim header `X-API-Key` |

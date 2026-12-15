@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-DEFAULT_LLM_MODEL = "gemini-2.5-flash"
+DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
 
 
 def _env_str(name: str, default: str = "") -> str:
