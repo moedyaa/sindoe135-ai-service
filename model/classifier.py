@@ -23,7 +23,8 @@ import csv
 import math
 import os
 import random
-from datetime import datetime
+from collections import defaultdict
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 
@@ -77,8 +78,10 @@ def load_and_extract_features(
 ) -> List[Dict]:
     """
     Membaca 4 file CSV skema DS (produk, penjualan, barang_masuk, penyesuaian_stok)
-    pada rentang [start_date, reference_date], melacak sisa stok per batch (FEFO),
-    serta mengekstrak 4 fitur multi-dimensi dan hari observasi per produk.
+    pada rentang [start_date, reference_date], melacak sisa stok per batch (FEFO)
+    dan buku besar harian (menangani hari/minggu stock-out sesuai Advisor 2.2d agar
+    hari kehabisan stok tidak dihitung sebagai permintaan nol), serta mengekstrak
+    4 fitur multi-dimensi dan hari observasi per produk.
     """
     ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
     start_dt = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
@@ -103,10 +106,10 @@ def load_and_extract_features(
                 "harga_jual": float(row["harga_jual"]),
                 "total_masuk": 0,
                 "total_terjual_all": 0,
-                "total_terjual_window": 0,
                 "total_penyesuaian": 0,
-                "hari_terjual_set": set(),
-                "weekly_buckets": [0.0] * num_weeks_window,
+                "in_by_day": defaultdict(int),
+                "out_by_day": defaultdict(int),
+                "adj_by_day": defaultdict(int),
                 "earliest_in_dt": None,
                 "batches": {},
             }
@@ -118,13 +121,15 @@ def load_and_extract_features(
             pid = row["id_produk"].strip()
             if pid not in produk_map:
                 continue
-            in_dt = datetime.strptime(row["tanggal_masuk"].strip(), "%Y-%m-%d")
+            tgl_str = row["tanggal_masuk"].strip()
+            in_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
             if in_dt > ref_dt:
                 continue
             bm_id = row["id_barang_masuk"].strip()
             qty_in = int(row["jumlah_masuk"])
             exp_str = row["tanggal_kedaluwarsa"].strip()
             produk_map[pid]["total_masuk"] += qty_in
+            produk_map[pid]["in_by_day"][tgl_str] += qty_in
             if produk_map[pid]["earliest_in_dt"] is None or in_dt < produk_map[pid]["earliest_in_dt"]:
                 produk_map[pid]["earliest_in_dt"] = in_dt
             produk_map[pid]["batches"][bm_id] = {
@@ -147,17 +152,11 @@ def load_and_extract_features(
                 continue
             qty_sold = int(row["jumlah_terjual"])
             produk_map[pid]["total_terjual_all"] += qty_sold
+            produk_map[pid]["out_by_day"][tgl_str] += qty_sold
 
             bm_id = row.get("id_barang_masuk", "").strip()
             if bm_id and bm_id in produk_map[pid]["batches"]:
                 produk_map[pid]["batches"][bm_id]["sisa_batch"] -= qty_sold
-
-            if start_dt is None or sale_dt >= start_dt:
-                produk_map[pid]["total_terjual_window"] += qty_sold
-                produk_map[pid]["hari_terjual_set"].add(tgl_str)
-                if start_dt is not None:
-                    wk_idx = min((sale_dt - start_dt).days // 7, num_weeks_window - 1)
-                    produk_map[pid]["weekly_buckets"][wk_idx] += qty_sold
 
     # Baca penyesuaian_stok.csv
     ps_path = _resolve_csv_path(data_dir, "penyesuaian_stok.csv", "Penyesuaian_stok.csv")
@@ -173,6 +172,7 @@ def load_and_extract_features(
                     continue
                 qty_adj = int(row["jumlah"])
                 produk_map[pid]["total_penyesuaian"] += qty_adj
+                produk_map[pid]["adj_by_day"][tgl_str] += qty_adj
                 bm_id = row.get("id_barang_masuk", "").strip()
                 if bm_id and bm_id in produk_map[pid]["batches"]:
                     produk_map[pid]["batches"][bm_id]["sisa_batch"] -= qty_adj
@@ -180,22 +180,66 @@ def load_and_extract_features(
     features_list: List[Dict] = []
     for pid, p in sorted(produk_map.items()):
         stok_akhir = max(0, p["total_masuk"] - p["total_terjual_all"] - p["total_penyesuaian"])
-        total_terjual = p["total_terjual_window"]
-        jumlah_hari_terjual = len(p["hari_terjual_set"])
 
-        # Hitung jumlah hari observasi efektif (menghindari produk baru dianggap lambat)
+        # Rekonstruksi buku besar stok harian untuk memisahkan hari berstok vs hari stock-out
         if p["earliest_in_dt"] is not None:
             eff_start = max(start_dt, p["earliest_in_dt"]) if start_dt else p["earliest_in_dt"]
             observation_days = max(0, (ref_dt - eff_start).days + 1)
+            win_origin = start_dt if start_dt is not None else eff_start
+            replay_start = min(p["earliest_in_dt"], win_origin)
+
+            running_stock = 0
+            in_stock_days = 0
+            stockout_days = 0
+            total_terjual = 0
+            jumlah_hari_terjual = 0
+            weekly_sold = [0.0] * num_weeks_window
+            weekly_in_stock = [0] * num_weeks_window
+
+            cur = replay_start
+            while cur <= ref_dt:
+                d_str = cur.strftime("%Y-%m-%d")
+                q_in = p["in_by_day"][d_str]
+                q_out = p["out_by_day"][d_str]
+                q_adj = p["adj_by_day"][d_str]
+                avail = running_stock + q_in
+
+                if cur >= eff_start:
+                    wk_idx = min((cur - win_origin).days // 7, num_weeks_window - 1)
+                    if avail > 0 or q_out > 0:
+                        in_stock_days += 1
+                        weekly_in_stock[wk_idx] += 1
+                    else:
+                        stockout_days += 1
+                    if q_out > 0:
+                        total_terjual += q_out
+                        jumlah_hari_terjual += 1
+                        weekly_sold[wk_idx] += q_out
+
+                running_stock = max(0, avail - q_out - q_adj)
+                cur += timedelta(days=1)
+
+            # Hitung laju mingguan ternormalisasi hanya pada minggu yang memiliki stok tersedia
+            active_weekly_rates = [
+                (weekly_sold[w] / weekly_in_stock[w]) * 7.0
+                for w in range(num_weeks_window)
+                if weekly_in_stock[w] > 0
+            ]
         else:
             observation_days = 0
+            in_stock_days = 0
+            stockout_days = 0
+            total_terjual = 0
+            jumlah_hari_terjual = 0
+            active_weekly_rates = []
 
-        eff_days = max(observation_days, 1)
+        # Gunakan hari berstok (in_stock_days) agar hari stock-out tidak dianggap permintaan nol
+        eff_days = max(in_stock_days, 1)
         eff_weeks = max(eff_days / 7.0, 1.0 / 7.0)
         rata_rata_harian = round(total_terjual / eff_days, 4)
         rata_rata_mingguan = round(total_terjual / eff_weeks, 4)
         sales_day_ratio = round(jumlah_hari_terjual / eff_days, 4)
-        sales_cv = _compute_cv(p["weekly_buckets"])
+        sales_cv = _compute_cv(active_weekly_rates)
         perputaran_stok = round(total_terjual / max(stok_akhir, 1), 4)
         stock_to_sales_ratio = round(math.log1p(stok_akhir / max(rata_rata_mingguan, 0.1)), 4)
         log_avg_weekly = round(math.log1p(rata_rata_mingguan), 4)
@@ -233,6 +277,8 @@ def load_and_extract_features(
             "harga_jual": p["harga_jual"],
             "stok_akhir": stok_akhir,
             "observation_days": observation_days,
+            "in_stock_days": in_stock_days,
+            "stockout_days": stockout_days,
             "total_terjual": total_terjual,
             "jumlah_hari_terjual": jumlah_hari_terjual,
             "rata_rata_mingguan": rata_rata_mingguan,
@@ -248,6 +294,46 @@ def load_and_extract_features(
         })
 
     return features_list
+
+
+def build_daily_sales_payload_from_csv(
+    data_dir: str,
+    reference_date: str = "2026-11-24",
+    window_days: int = 14,
+) -> List[Dict]:
+    """
+    Mengonversi 4 CSV dataset DS menjadi payload daftar produk berformat endpoint
+    POST /classify (id, name, stock, daily_sales sepanjang `window_days` hari terakhir).
+    """
+    ref_dt = datetime.strptime(reference_date, "%Y-%m-%d")
+    win_start_dt = ref_dt - timedelta(days=max(1, window_days) - 1)
+
+    features = load_and_extract_features(
+        data_dir, reference_date=reference_date, start_date="2026-10-01"
+    )
+    sales_by_pid_day: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    pj_path = _resolve_csv_path(data_dir, "penjualan.csv", "Penjualan.csv")
+    with open(pj_path, "r", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            pid = row["id_produk"].strip()
+            tgl_str = row["tanggal_transaksi"].strip().split(" ")[0]
+            sale_dt = datetime.strptime(tgl_str, "%Y-%m-%d")
+            if win_start_dt <= sale_dt <= ref_dt:
+                sales_by_pid_day[pid][tgl_str] += int(row["jumlah_terjual"])
+
+    date_strs = [
+        (win_start_dt + timedelta(days=offset)).strftime("%Y-%m-%d")
+        for offset in range(max(1, window_days))
+    ]
+    return [
+        {
+            "id": item["id_produk"],
+            "name": item["nama_produk"],
+            "stock": item["stok_akhir"],
+            "daily_sales": [sales_by_pid_day[item["id_produk"]][d] for d in date_strs],
+        }
+        for item in features
+    ]
 
 
 def _apply_special_rules(item: Dict) -> Optional[str]:
@@ -295,9 +381,17 @@ def _build_reasons(items: List[Dict], labels: List[str]) -> List[str]:
                 f"Tidak ada penjualan selama {obs_days} hari dengan sisa stok {stock} pack; berisiko kedaluwarsa."
             )
         else:
-            reasons.append(
-                f"Rata-rata {avg_w} pack/minggu, laku di {active_days} dari {obs_days} hari (peringkat {rank} dari {n})."
-            )
+            stockout_days = int(item.get("stockout_days", 0))
+            in_stock_days = int(item.get("in_stock_days", obs_days))
+            if stockout_days > 0:
+                reasons.append(
+                    f"Rata-rata {avg_w} pack/minggu, laku di {active_days} dari {in_stock_days} hari berstok "
+                    f"({stockout_days} hari kehabisan stok; peringkat {rank} dari {n})."
+                )
+            else:
+                reasons.append(
+                    f"Rata-rata {avg_w} pack/minggu, laku di {active_days} dari {obs_days} hari (peringkat {rank} dari {n})."
+                )
     return reasons
 
 

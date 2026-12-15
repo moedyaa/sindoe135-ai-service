@@ -116,7 +116,7 @@ def summary(body: SummaryRequest) -> SummaryResponse:
     "/classify",
     response_model=ClassifyResponse,
     tags=["Klasifikasi"],
-    summary="Klasifikasikan produk menjadi Fast Moving atau Slow Moving",
+    summary="Klasifikasikan produk (Fast/Medium/Slow Moving + status Tidak bergerak & Data belum cukup)",
     dependencies=[Depends(require_api_key)],
     responses={400: {"model": ErrorResponse}, 401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
 )

@@ -167,6 +167,55 @@ def clean_ai_output(text: str) -> str:
     return cleaned
 
 
+def _extract_numbers(text: str) -> set[float]:
+    return {
+        round(float(match.replace(",", ".")), 1)
+        for match in re.findall(r"\d+(?:[.,]\d+)?", text)
+    }
+
+
+def _allowed_numbers(items: Sequence[SummaryItem]) -> set[float]:
+    allowed: set[float] = {
+        0.0,
+        1.0,
+        float(len(items)),
+        float(min(len(items), MAX_ITEMS_IN_PROMPT)),
+        float(sum(i.status == "kritis" for i in items)),
+        float(sum(i.status == "waspada" for i in items)),
+        float(sum(i.status == "aman" for i in items)),
+        float(sum(i.recommended_order > 0 for i in items)),
+        float(sum(_has_expiry_risk(i) for i in items)),
+        float(sum(i.recommended_order for i in items)),
+        round(sum(i.at_risk_qty for i in items), 1),
+    }
+    for item in items:
+        allowed.update(_extract_numbers(_clean_name(item.name)))
+        allowed.add(round(item.stock, 1))
+        allowed.add(float(round(item.stock)))
+        allowed.add(float(item.recommended_order))
+        allowed.add(round(item.at_risk_qty, 1))
+        allowed.add(float(round(item.at_risk_qty)))
+        if item.days_left is not None:
+            allowed.add(round(item.days_left, 1))
+            allowed.add(float(math.floor(item.days_left)))
+            allowed.add(float(math.ceil(item.days_left)))
+            allowed.add(float(int(item.days_left + 0.5)))
+        if item.days_to_expiry is not None:
+            allowed.add(float(item.days_to_expiry))
+    return allowed
+
+
+def validate_ai_numbers(text: str, items: Sequence[SummaryItem]) -> str:
+    """Tolak keluaran AI jika mengandung angka yang tidak berasal dari data input."""
+    found = _extract_numbers(text)
+    if not found:
+        return text
+    allowed = _allowed_numbers(items)
+    if not found.issubset(allowed):
+        raise LLMError("invalid_numbers")
+    return text
+
+
 def _cache_key(items: Sequence[SummaryItem], model: str) -> str:
     payload = {"model": model, "items": [i.model_dump(mode="json") for i in prioritize(items)]}
     raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
@@ -211,7 +260,7 @@ def generate_summary(
 
     system, user = build_prompt(items)
     try:
-        text = clean_ai_output(llm.chat(system, user))
+        text = validate_ai_numbers(clean_ai_output(llm.chat(system, user)), items)
     except LLMError as error:
         return _fallback(items, error.reason, request.allow_fallback)
 
