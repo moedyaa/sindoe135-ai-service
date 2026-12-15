@@ -70,6 +70,19 @@ Untuk menentukan metode klasifikasi terbaik secara lebih sah (tidak hanya bergan
 > Untuk tahap validasi akhir di Minggu 4, kami merencanakan sesi singkat (20–30 menit) meminta pemilik/pegawai UMKM melabeli 30–40 produk sebagai *Fast/Medium/Slow* (`ground_truth_map` pada `model/evaluate_models.py`) guna menghitung akurasi, *macro-F1*, dan *Cohen's Kappa* terhadap *ground truth* toko.  
 > Untuk saat ini, **K-Means ($K=3$, 4 fitur)** dipasang sebagai model *default* pada `POST /classify` (dengan opsi `method="threshold"` tetap tersedia apabila hasil validasi owner nanti menunjukkan metode lebih sederhana lebih disukai).
 
+### Pemeriksaan Keseimbangan Kelas & Penanganannya
+Karena data penjualan *frozen food* cenderung miring (*skewed* / hukum Pareto) dan 32 dari 55 produk sempat mengalami *stock-out*, kami memeriksa keseimbangan distribusi kelas pada `model/evaluate_models.py` (`compute_class_balance`) serta menerapkan tiga penanganan di tahap preprocessing:
+1. **Transformasi `log1p`** pada laju penjualan mingguan dan rasio stok agar produk sangat laris (*outlier*) tidak menarik pusat klaster dan membuat satu kelas menumpuk.
+2. **Penanganan hari/minggu *stock-out*** sehingga produk laris yang sempat habis stok tidak keliru menumpuk di kelas *Slow Moving*.
+3. **Standardisasi *Z-Score*** pada keempat fitur sebelum K-Means dijalankan.
+
+| Model | Fast Moving | Medium Moving | Slow Moving | Rasio Max/Min | Status Keseimbangan |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Threshold (P33/P67)** | `18` (`32.7%`) | `19` (`34.5%`) | `18` (`32.7%`) | `1.06x` | **Seimbang** ($\le 1.5\times$) |
+| **K-Means ($K=3$, 4 Fitur)** | `16` (`29.1%`) | `22` (`40.0%`) | `17` (`30.9%`) | `1.38x` | **Seimbang** ($\le 1.5\times$) |
+
+Hasil pemeriksaan menunjukkan kedua model menghasilkan distribusi 3 kelas yang **seimbang** (rasio kelas terbesar terhadap terkecil $\le 1.5\times$) tanpa perlu *oversampling* buatan.
+
 ---
 
 ## 5. Kontrak API Final (Dibekukan untuk Integrasi Full Stack)
@@ -236,7 +249,7 @@ Format `products` sama persis dengan `/recommend-restock` (`ProductIn`). Field `
 ```
 
 ### D. Ringkasan Saran Berbasis Generative AI — `POST /summary`
-Menerima `items` langsung dari hasil `/recommend-restock`. Jika `allow_fallback: true` *(default)* dan API generatif sedang tidak aktif/gagal, sistem otomatis mengembalikan ringkasan templat (`source: "template"`) sehingga MVP tetap berjalan.
+Menerima `items` langsung dari hasil `/recommend-restock`. Prompt pada `model/genai_summary.py` disusun secara terstruktur menggunakan **aturan eksplisit + 2 contoh *few-shot*** (format `<data>` → ringkasan maksimal 3 kalimat berbahasa Indonesia sederhana untuk pemilik toko) serta dilengkapi **validasi angka otomatis (`validate_ai_numbers`)** agar angka hasil AI selalu cocok dengan data input. Jika `allow_fallback: true` *(default)* dan API generatif tidak aktif/gagal/mengarang angka, sistem otomatis mengembalikan ringkasan templat (`source: "template"`) sehingga MVP tetap berjalan akurat.
 
 **Request Body:**
 ```json

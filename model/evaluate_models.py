@@ -267,6 +267,8 @@ def evaluate_and_compare(
 
     dist_thresh = dict(Counter(labels_thresh))
     dist_kmeans = dict(Counter(labels_kmeans))
+    balance_thresh = compute_class_balance(labels_thresh)
+    balance_kmeans = compute_class_balance(labels_kmeans)
 
     # Keputusan pemilihan model
     if gt_kmeans and gt_thresh:
@@ -302,6 +304,7 @@ def evaluate_and_compare(
             "silhouette_score": sil_thresh,
             "davies_bouldin_index": dbi_thresh,
             "distribution": dist_thresh,
+            "class_balance": balance_thresh,
         },
         "kmeans_metrics": {
             "ground_truth": gt_kmeans,
@@ -310,6 +313,7 @@ def evaluate_and_compare(
             "silhouette_score": sil_kmeans,
             "davies_bouldin_index": dbi_kmeans,
             "distribution": dist_kmeans,
+            "class_balance": balance_kmeans,
         },
         "selected_model": selected_model,
         "detail_produk": [
@@ -362,8 +366,45 @@ def print_report(result: Dict) -> None:
     )
     print(f"Distribusi Threshold            : {tm['distribution']}")
     print(f"Distribusi K-Means              : {km['distribution']}")
+    bt = tm["class_balance"]
+    bk = km["class_balance"]
+    print(
+        f"Keseimbangan Kelas Threshold    : Fast {bt['counts']['Fast Moving']} ({bt['pct']['Fast Moving']}%), "
+        f"Med {bt['counts']['Medium Moving']} ({bt['pct']['Medium Moving']}%), "
+        f"Slow {bt['counts']['Slow Moving']} ({bt['pct']['Slow Moving']}%) | "
+        f"Rasio max/min = {bt['imbalance_ratio']}x ({bt['status']})"
+    )
+    print(
+        f"Keseimbangan Kelas K-Means      : Fast {bk['counts']['Fast Moving']} ({bk['pct']['Fast Moving']}%), "
+        f"Med {bk['counts']['Medium Moving']} ({bk['pct']['Medium Moving']}%), "
+        f"Slow {bk['counts']['Slow Moving']} ({bk['pct']['Slow Moving']}%) | "
+        f"Rasio max/min = {bk['imbalance_ratio']}x ({bk['status']})"
+    )
     print(f">> MODEL TERPILIH (INDIKATIF)   : {result['selected_model']}")
     print("=" * 94)
+
+
+def compute_class_balance(labels: List[str]) -> Dict:
+    """Memeriksa keseimbangan jumlah produk pada 3 kelas utama (Fast/Medium/Slow)."""
+    main_classes = ["Fast Moving", "Medium Moving", "Slow Moving"]
+    counts = {cls: sum(1 for lbl in labels if lbl == cls) for cls in main_classes}
+    total = sum(counts.values())
+    pct = {
+        cls: round((counts[cls] / total) * 100.0, 1) if total > 0 else 0.0
+        for cls in main_classes
+    }
+    nonzero = [c for c in counts.values() if c > 0]
+    if len(nonzero) == len(main_classes):
+        ratio = round(max(nonzero) / min(nonzero), 2)
+    else:
+        ratio = None
+    if ratio is not None and ratio <= 1.5:
+        status = "Seimbang"
+    elif ratio is not None and ratio <= 2.5:
+        status = "Cukup seimbang"
+    else:
+        status = "Tidak seimbang"
+    return {"counts": counts, "pct": pct, "imbalance_ratio": ratio, "status": status}
 
 
 _LABEL_ALIASES = {

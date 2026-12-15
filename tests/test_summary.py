@@ -89,6 +89,7 @@ def test_prompt_contains_data_and_rules():
     system, user = build_prompt([SOSIS, NUGGET])
     assert "maksimal 3 kalimat" in system
     assert "HANYA" in system
+    assert "Contoh 1:" in system and "Contoh 2:" in system
     assert user.startswith("<data>") and "</data>" in user
     assert "1. Nugget Ayam | status: kritis | stok: 12 | sisa hari: 3 | saran pesan: 24" in user
     assert "2. Sosis Sapi | status: waspada" in user
